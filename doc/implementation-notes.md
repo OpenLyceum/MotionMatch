@@ -12,6 +12,7 @@ src/
   preferences/     model, node, motionMatchQueryParameters.ts
   common/
     model/         profiles, run state machine, sources, scoring
+      hardware/    MotionSensorDevice.ts, BluetoothMotionSensor.ts, UsbMotionSensor.ts, PascoMotionProtocol.ts
     view/          chart, play area, controls — ONE ScreenView for both screens
   simulation/      SimulationScreen + SimulationModel + summary content
   sensor/          MotionSensorScreen + MotionSensorModel + summary content
@@ -302,28 +303,62 @@ knowledge base and the dead time all agree on 0.15 m.)
   in. Labels there use `controlSurfaceTextColorProperty`, never
   `textColorProperty`.
 - **`LocalizedString` suffixes every leaf key.** Profile `a`'s description is
-  `profiles.aStringProperty`, not `profiles.a`. Getting this wrong renders the
-  literal string `undefined` rather than failing.
+  `profiles.aStringProperty`, not `profiles.a`. `MotionProfile.id` is statically
+  typed as `keyof (typeof stringsEn)["profiles"]` so profile keys are verified
+  against `strings_en.json` at compile time.
+- **Hoisted constants.** Named physics/model values and per-file `*_SETTINGS`
+  tables live together in `src/MotionMatchConstants.ts`.
 
 ## Query parameters
 
+All four Preferences → Simulation Properties (`positionToleranceProperty`,
+`sensorSampleRateProperty`, `showDiagnosticsProperty`, and
+`showMotionDescriptionsProperty`) read their initial values from
+`src/preferences/motionMatchQueryParameters.ts`.
+
 | Parameter | Default | Purpose |
 |---|---|---|
-| `?matchTolerance=` | 0.125 | Half-width of the position match band, in metres (public) |
-| `?showDiagnostics=` | false | Show the device's measurement list and raw readings |
-| `?sensorSampleRateHz=` | 25 | How often to read the sensor, 5–50 Hz; also in Preferences (public) |
+| `?matchTolerance=` | 0.125 | Half-width of the position match band, in metres (public; also in Preferences) |
+| `?showDiagnostics` | false | Show the device's measurement list and raw readings; accepts bare `?showDiagnostics` or `?showDiagnostics=true` (also in Preferences) |
+| `?showMotionDescriptions=` | false | Reveal motion hints on curve choices (public; also in Preferences) |
+| `?sensorSampleRateHz=` | 25 | How often to read the sensor, 5–50 Hz (public; also in Preferences) |
 | `?sensorRange=` | device | Receiver range asked for at connect: `short` or `long` |
 | `?sensorStreaming=` | true | Let a transport that can stream keep the device's own clock; false polls |
-| `?usbBringUp=` | off | `probe` reports USB descriptors and sends nothing; `all` unfilters the picker |
+| `?usbBringUp=` | off | `probe` reports USB descriptors and sends nothing; `all` drops the vendor filter; `probeAll` does both |
 
 ## Testing
 
-Transports cannot be exercised headless, which is exactly why the pure layers
-are covered: `profiles.test.ts` (range, derivative agreement, continuity across
-smoothed corners), `scoring.test.ts` (the tolerance boundary, exactly),
-`motionMath.test.ts` (the differentiator, including its ends), and
-`MotionMatchModel.test.ts` (the run state machine and sample count).
+Requires Node >= 26 (`engines.node` / `devEngines.runtime`); TypeScript tooling
+scripts run natively with `node`.
 
-`npm run test:fuzz:quick` is the one check that exercises real construction of
-both screens in a browser. It is how the `PASCOBLEDevice` constructor throw was
-found; run it after touching anything in the sensor path.
+Transports cannot be exercised headless, which is exactly why the pure layers
+are covered under `npm test` (Vitest):
+
+- `tests/common/model/profiles.test.ts` — range, derivative agreement,
+  continuity across smoothed corners
+- `tests/common/model/scoring.test.ts` — the tolerance boundary, exactly
+- `tests/common/model/motionMath.test.ts` — the differentiator, including its ends
+- `tests/common/model/MotionMatchModel.test.ts` — run state machine and sample count
+- `tests/common/model/MotionSensorSource.test.ts`,
+  `tests/sensor/model/PascoMotionProtocol.test.ts`,
+  `tests/sensor/model/UsbMotionSensor.test.ts` — protocol framing, streaming
+  watchdog, and mocked USB transport
+- `tests/memory-leak.test.ts` — WeakRef/GC regression suite (`MotionMatchModel`,
+  plus `describeDisposalLeaks` with `keepAlive` helpers over `MotionSensorSource`,
+  `PointerPositionSource`, `SimulationScreenSummaryContent`,
+  `MotionSensorScreenSummaryContent`, `ScoreCardNode`, `MotionDiagramNode`, and
+  `PlayAreaNode`)
+
+Additional checks:
+
+- `npm run test:soak` — headless (`tests/soak/headless.soak.ts` via
+  `npm run test:soak:headless`) and browser Reset-All (`tests/soak/browser.spec.ts`
+  via `npm run test:soak:browser`) memory soaks
+- `npm run test:fuzz` (`test:fuzz:quick`, `test:fuzz:long`) — exercises real
+  construction of both screens in a browser (`tests/fuzz/fuzz.spec.ts`). It is
+  how the `PASCOBLEDevice` constructor throw was found; run `npm run test:fuzz:quick`
+  after touching anything in the sensor path.
+- `npm run test:architecture` — Node test runner specs
+  (`tests/architecture.node-test.ts`, `tests/biome-plugins.node-test.ts`)
+
+CI gate: `npm run lint && npm run check && npm run check:architecture && npm run check:unused && npm run build && npm test`.

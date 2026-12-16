@@ -119,11 +119,13 @@ curve currently drawn.
 
 The **PASCO Wireless Motion Sensor (PS-3219)** measures 0.15–4 m by ultrasound
 at up to 250 Hz, with 1 mm resolution. It reports a raw echo time in
-microseconds; position is `echo / 10⁶ × 344 m/s ÷ 2`, computed host-side. The
-After Start is pressed, the sim requests the two-byte echo time every 40 ms —
-faster than it samples, so a fresh reading is always waiting. Polling covers the
-three-second preparation preview and the 10-second official run, then stops so
-the transducer is silent and the last position remains displayed. The Bluetooth
+microseconds; position is `echo / 10⁶ × 344 m/s ÷ 2`, computed host-side. After
+Start is pressed, the sim samples the sensor at 25 Hz by default (40 ms,
+configurable 5–50 Hz in Preferences or via `?sensorSampleRateHz=`) — polling
+over Web Bluetooth or streaming over WebUSB (falling back to polling) — faster
+than the 20 Hz model clock so a fresh reading is always waiting. Sampling covers
+the three-second preparation preview and the 10-second official run, then stops
+so the transducer is silent and the last position remains displayed. The
 connection stays open for another attempt.
 
 A reading of exactly 0 means no echo returned: there was nothing within
