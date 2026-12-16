@@ -35,8 +35,6 @@
     "yours": "You"
   },
   "run": {
-    "start": "Start",
-    "stop": "Stop",
     "tryAgain": "Try Again",
     "getReady": "Get ready…",
     "scorePattern": "Match: {{score}}%",

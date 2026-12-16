@@ -35,8 +35,6 @@
     "yours": "Vous"
   },
   "run": {
-    "start": "Démarrer",
-    "stop": "Arrêter",
     "tryAgain": "Réessayer",
     "getReady": "Préparez-vous…",
     "scorePattern": "Correspondance : {{score}} %",

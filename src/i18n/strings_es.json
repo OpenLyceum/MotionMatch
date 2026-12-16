@@ -35,8 +35,6 @@
     "yours": "Tú"
   },
   "run": {
-    "start": "Iniciar",
-    "stop": "Detener",
     "tryAgain": "Intentar de nuevo",
     "getReady": "Prepárate…",
     "scorePattern": "Coincidencia: {{score}} %",
