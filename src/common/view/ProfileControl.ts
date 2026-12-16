@@ -122,21 +122,26 @@ export class ProfileControl extends MotionMatchPanel {
       maxWidth: CONTROL_PANEL_WIDTH - PROFILE_CONTROL_SETTINGS.TITLE_MAX_WIDTH_OFFSET,
     });
 
-    super(
-      new VBox({
-        align: "left",
-        spacing: PROFILE_CONTROL_SETTINGS.CONSTRUCTOR_SPACING,
-        preferredWidth: CONTROL_PANEL_WIDTH - 24,
-        stretch: true,
-        children: [title, comboBox, graphModeToggle],
-      }),
-      { minWidth: CONTROL_PANEL_WIDTH },
-    );
+    const content = new VBox({
+      align: "left",
+      spacing: PROFILE_CONTROL_SETTINGS.CONSTRUCTOR_SPACING,
+      preferredWidth: CONTROL_PANEL_WIDTH - 24,
+      stretch: true,
+      children: [title, comboBox, graphModeToggle],
+    });
+
+    super(content, { minWidth: CONTROL_PANEL_WIDTH });
 
     this.comboBox = comboBox;
     this.graphModeToggle = graphModeToggle;
 
     this.disposeProfileControl = () => {
+      comboBox.dispose();
+      graphModeToggle.dispose();
+      positionLabel.dispose();
+      velocityLabel.dispose();
+      title.dispose();
+      content.dispose();
       for (const property of itemLabelProperties) {
         property.dispose();
       }

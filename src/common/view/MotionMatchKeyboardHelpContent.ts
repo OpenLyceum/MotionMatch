@@ -13,6 +13,7 @@ import {
   BasicActionsKeyboardHelpSection,
   ComboBoxKeyboardHelpSection,
   MoveDraggableItemsKeyboardHelpSection,
+  TimeControlsKeyboardHelpSection,
   TwoColumnKeyboardHelpContent,
 } from "scenerystack/scenery-phet";
 
@@ -20,7 +21,7 @@ export class MotionMatchKeyboardHelpContent extends TwoColumnKeyboardHelpContent
   public constructor() {
     super(
       [new MoveDraggableItemsKeyboardHelpSection(), new ComboBoxKeyboardHelpSection()],
-      [new BasicActionsKeyboardHelpSection()],
+      [new TimeControlsKeyboardHelpSection(), new BasicActionsKeyboardHelpSection({ withCheckboxContent: true })],
     );
   }
 }

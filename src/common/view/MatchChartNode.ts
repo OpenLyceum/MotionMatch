@@ -235,6 +235,9 @@ export class MatchChartNode extends Node {
     model.traceChangedProperty.link(traceListener);
 
     refreshGraphPoints = () => {
+      for (const child of [...graphPoints.children]) {
+        child.dispose();
+      }
       graphPoints.removeAllChildren();
       // Match the motion diagram: one point per second (the model samples
       // every 0.05 s).
@@ -272,6 +275,25 @@ export class MatchChartNode extends Node {
       model.graphModeProperty.unlink(refreshGraphPoints);
       xAxisLabel.boundsProperty.unlink(layOutLabels);
       yAxisLabel.boundsProperty.unlink(layOutLabels);
+      for (const pointNode of [...graphPoints.children]) {
+        pointNode.dispose();
+      }
+      graphPoints.dispose();
+      chartRectangle.dispose();
+      xGridLines.dispose();
+      this.yGridLines.dispose();
+      zeroAxis.dispose();
+      this.bandPath.dispose();
+      this.targetPlot.dispose();
+      this.tracePlot.dispose();
+      this.yTickMarks.dispose();
+      this.yTickLabels.dispose();
+      xTickMarks.dispose();
+      xTickLabels.dispose();
+      plotContainer.dispose();
+      xAxisLabel.dispose();
+      yAxisLabel.dispose();
+      this.chartTransform.dispose();
     };
   }
 

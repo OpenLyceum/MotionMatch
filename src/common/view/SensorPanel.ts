@@ -110,17 +110,15 @@ export class SensorPanel extends MotionMatchPanel {
       },
     );
 
+    const statusText = new Text(statusTextProperty, {
+      font: LABEL_FONT,
+      fill: MotionMatchColors.textColorProperty,
+      maxWidth: CONTROL_PANEL_WIDTH - SENSOR_PANEL_SETTINGS.STATUS_ROW_MAX_WIDTH_OFFSET,
+    });
     const statusDot = new Circle(SENSOR_PANEL_SETTINGS.STATUS_DOT_RADIUS, { fill: statusColorProperty });
     const statusRow = new HBox({
       spacing: SENSOR_PANEL_SETTINGS.STATUS_ROW_SPACING,
-      children: [
-        statusDot,
-        new Text(statusTextProperty, {
-          font: LABEL_FONT,
-          fill: MotionMatchColors.textColorProperty,
-          maxWidth: CONTROL_PANEL_WIDTH - SENSOR_PANEL_SETTINGS.STATUS_ROW_MAX_WIDTH_OFFSET,
-        }),
-      ],
+      children: [statusDot, statusText],
     });
 
     const isDisconnectedProperty = new DerivedProperty(
@@ -132,17 +130,20 @@ export class SensorPanel extends MotionMatchPanel {
       (state) => state === ConnectionState.CONNECTED,
     );
 
+    const buttonLabels: Text[] = [];
     const createConnectButton = (
       transport: SensorTransportValue,
       labelProperty: TReadOnlyProperty<string>,
       accessibleNameProperty: TReadOnlyProperty<string>,
-    ) =>
-      new RectangularPushButton({
+    ) => {
+      const label = new Text(labelProperty, {
+        font: LABEL_FONT,
+        fill: LIGHT_SURFACE_TEXT_FILL,
+      });
+      buttonLabels.push(label);
+      return new RectangularPushButton({
         ...FLAT_PANEL_PUSH_BUTTON_OPTIONS,
-        content: new Text(labelProperty, {
-          font: LABEL_FONT,
-          fill: LIGHT_SURFACE_TEXT_FILL,
-        }),
+        content: label,
         // Deliberately not async: the browser must still see this call stack
         // as part of the user gesture, and connect() reports failure through
         // Properties rather than by rejecting.
@@ -152,6 +153,7 @@ export class SensorPanel extends MotionMatchPanel {
         accessibleName: accessibleNameProperty,
         visibleProperty: isDisconnectedProperty,
       });
+    };
 
     const connectButton = bluetoothAvailable
       ? createConnectButton(
@@ -169,12 +171,14 @@ export class SensorPanel extends MotionMatchPanel {
         )
       : null;
 
+    const disconnectLabel = new Text(sensorStrings.disconnectStringProperty, {
+      font: LABEL_FONT,
+      fill: LIGHT_SURFACE_TEXT_FILL,
+    });
+    buttonLabels.push(disconnectLabel);
     const disconnectButton = new RectangularPushButton({
       ...FLAT_PANEL_PUSH_BUTTON_OPTIONS,
-      content: new Text(sensorStrings.disconnectStringProperty, {
-        font: LABEL_FONT,
-        fill: LIGHT_SURFACE_TEXT_FILL,
-      }),
+      content: disconnectLabel,
       listener: () => {
         source.disconnect().catch(() => undefined);
       },
@@ -248,33 +252,48 @@ export class SensorPanel extends MotionMatchPanel {
       maxWidth: CONTROL_PANEL_WIDTH - SENSOR_PANEL_SETTINGS.RAW_READING_TEXT_MAX_WIDTH_OFFSET,
     });
 
-    super(
-      new VBox({
-        align: "left",
-        spacing: SENSOR_PANEL_SETTINGS.CONSTRUCTOR_SPACING,
-        preferredWidth: CONTROL_PANEL_WIDTH - 24,
-        stretch: true,
-        children: [
-          statusRow,
-          deviceNameText,
-          ...(connectButton === null ? [] : [connectButton]),
-          ...(connectUsbButton === null ? [] : [connectUsbButton]),
-          disconnectButton,
-          unavailableText,
-          errorText,
-          diagnosticsText,
-          measurementListText,
-          rawReadingText,
-        ],
-      }),
-      { minWidth: CONTROL_PANEL_WIDTH },
-    );
+    const content = new VBox({
+      align: "left",
+      spacing: SENSOR_PANEL_SETTINGS.CONSTRUCTOR_SPACING,
+      preferredWidth: CONTROL_PANEL_WIDTH - 24,
+      stretch: true,
+      children: [
+        statusRow,
+        deviceNameText,
+        ...(connectButton === null ? [] : [connectButton]),
+        ...(connectUsbButton === null ? [] : [connectUsbButton]),
+        disconnectButton,
+        unavailableText,
+        errorText,
+        diagnosticsText,
+        measurementListText,
+        rawReadingText,
+      ],
+    });
+
+    super(content, { minWidth: CONTROL_PANEL_WIDTH });
 
     this.connectButton = connectButton;
     this.connectUsbButton = connectUsbButton;
     this.disconnectButton = disconnectButton;
 
     this.disposeSensorPanel = () => {
+      connectButton?.dispose();
+      connectUsbButton?.dispose();
+      disconnectButton.dispose();
+      for (const label of buttonLabels) {
+        label.dispose();
+      }
+      statusDot.dispose();
+      statusText.dispose();
+      statusRow.dispose();
+      deviceNameText.dispose();
+      unavailableText.dispose();
+      errorText.dispose();
+      diagnosticsText.dispose();
+      measurementListText.dispose();
+      rawReadingText.dispose();
+      content.dispose();
       for (const property of [
         statusTextProperty,
         statusColorProperty,

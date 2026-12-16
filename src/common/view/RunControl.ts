@@ -79,12 +79,13 @@ export class RunControl extends MotionMatchPanel {
     };
     model.runStateProperty.link(stateListener);
 
+    const tryAgainLabel = new Text(runStrings.tryAgainStringProperty, {
+      font: new PhetFont(RUN_CONTROL_SETTINGS.TRY_AGAIN_BUTTON_FONT_SIZE),
+      fill: LIGHT_SURFACE_TEXT_FILL,
+    });
     const tryAgainButton = new RectangularPushButton({
       ...FLAT_PANEL_PUSH_BUTTON_OPTIONS,
-      content: new Text(runStrings.tryAgainStringProperty, {
-        font: new PhetFont(RUN_CONTROL_SETTINGS.TRY_AGAIN_BUTTON_FONT_SIZE),
-        fill: LIGHT_SURFACE_TEXT_FILL,
-      }),
+      content: tryAgainLabel,
       listener: () => model.abandonRun(),
       accessibleName: a11y.controls.tryAgainButtonStringProperty,
       visibleProperty: isScoredProperty,
@@ -117,21 +118,28 @@ export class RunControl extends MotionMatchPanel {
       maxWidth: CONTROL_PANEL_WIDTH - RUN_CONTROL_SETTINGS.CONNECT_FIRST_TEXT_MAX_WIDTH_OFFSET,
     });
 
-    super(
-      new VBox({
-        align: "center",
-        spacing: RUN_CONTROL_SETTINGS.CONSTRUCTOR_SPACING,
-        preferredWidth: CONTROL_PANEL_WIDTH - 24,
-        stretch: false,
-        children: [playPauseButton, tryAgainButton, countdownText, connectFirstText],
-      }),
-      { minWidth: CONTROL_PANEL_WIDTH },
-    );
+    const content = new VBox({
+      align: "center",
+      spacing: RUN_CONTROL_SETTINGS.CONSTRUCTOR_SPACING,
+      preferredWidth: CONTROL_PANEL_WIDTH - 24,
+      stretch: false,
+      children: [playPauseButton, tryAgainButton, countdownText, connectFirstText],
+    });
+
+    super(content, { minWidth: CONTROL_PANEL_WIDTH });
 
     this.playPauseButton = playPauseButton;
     this.tryAgainButton = tryAgainButton;
 
     this.disposeRunControl = () => {
+      model.runStateProperty.unlink(stateListener);
+      isPlayingProperty.unlink(playingListener);
+      playPauseButton.dispose();
+      tryAgainButton.dispose();
+      tryAgainLabel.dispose();
+      countdownText.dispose();
+      connectFirstText.dispose();
+      content.dispose();
       for (const property of [
         isScoredProperty,
         isCountingDownProperty,
@@ -142,8 +150,6 @@ export class RunControl extends MotionMatchPanel {
       ]) {
         property.dispose();
       }
-      model.runStateProperty.unlink(stateListener);
-      isPlayingProperty.unlink(playingListener);
       isPlayingProperty.dispose();
     };
   }
