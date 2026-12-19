@@ -47,9 +47,9 @@ export class ProfileControl extends MotionMatchPanel {
 
   public constructor(providedOptions: ProfileControlOptions) {
     const strings = StringManager.getInstance();
-    const descriptions = strings.getProfileDescriptions();
+    const descriptions = strings.getProfileStrings();
     const modeStrings = strings.getGraphModeStrings();
-    const labelPattern = strings.getProfileLabelPatternProperty();
+    const labelPattern = strings.getCurveChooserStrings().labelPatternStringProperty;
 
     // One PatternStringProperty per curve, disposed with the control.
     const itemLabelProperties: { dispose(): void }[] = [];
@@ -116,7 +116,7 @@ export class ProfileControl extends MotionMatchPanel {
       },
     );
 
-    const title = new Text(strings.getChooseCurveStringProperty(), {
+    const title = new Text(strings.getCurveChooserStrings().headingStringProperty, {
       font: new PhetFont({ size: PROFILE_CONTROL_SETTINGS.TITLE_FONT_SIZE, weight: "bold" }),
       fill: MotionMatchColors.textColorProperty,
       maxWidth: CONTROL_PANEL_WIDTH - PROFILE_CONTROL_SETTINGS.TITLE_MAX_WIDTH_OFFSET,

@@ -15,12 +15,16 @@
     "h": "Alejarse, dar la vuelta y regresar",
     "i": "Ir y venir"
   },
-  "profileLabelPattern": "{{letter}} — {{description}}",
-  "chooseCurve": "Elegir una curva",
-  "motionDiagram": "Diagrama de movimiento · puntos cada 0,5 s",
-  "showMotionDiagram": "Mostrar diagrama de movimiento",
-  "showGraphPoints": "Mostrar puntos en el gráfico",
-  "showVelocityVectors": "Mostrar vectores de velocidad",
+  "curveChooser": {
+    "heading": "Elegir una curva",
+    "labelPattern": "{{letter}} — {{description}}"
+  },
+  "motionDiagram": {
+    "title": "Diagrama de movimiento · puntos cada 0,5 s",
+    "showDiagram": "Mostrar diagrama de movimiento",
+    "showGraphPoints": "Mostrar puntos en el gráfico",
+    "showVelocityVectors": "Mostrar vectores de velocidad"
+  },
   "graphMode": {
     "position": "Posición",
     "velocity": "Velocidad"
@@ -52,15 +56,6 @@
     "unavailableInsecure": "Conectarse al sensor necesita una página segura. Abre esta simulación con HTTPS o en localhost.",
     "unavailableBrowser": "Este navegador no puede conectarse al sensor. Usa Chrome, Edge u Opera.",
     "rawPositionPattern": "Sensor: {{position}} m"
-  },
-  "preferences": {
-    "title": "Simulación",
-    "matchTolerance": "Tolerancia de coincidencia (m)",
-    "matchToleranceDescription": "Cuánto puede alejarse de la curva objetivo y seguir contando como coincidencia. La banda dibujada alrededor de la curva cambia con este valor.",
-    "showDiagnostics": "Mostrar diagnóstico del sensor",
-    "showMotionDescriptions": "Mostrar pistas descriptivas de movimiento en el menú de curvas",
-    "sensorSampleRate": "Frecuencia de muestreo del sensor (Hz)",
-    "sensorSampleRateDescription": "Con qué frecuencia la pantalla Sensor de movimiento toma una lectura del dispositivo. Bájala si el enlace se cae; súbela para una traza más nítida."
   },
   "a11y": {
     "simulation": {
@@ -114,5 +109,14 @@
         "tryAgainButton": "Borrar el intento e intentar de nuevo"
       }
     }
+  },
+  "preferences": {
+    "title": "Simulación",
+    "matchTolerance": "Tolerancia de coincidencia (m)",
+    "matchToleranceDescription": "Cuánto puede alejarse de la curva objetivo y seguir contando como coincidencia. La banda dibujada alrededor de la curva cambia con este valor.",
+    "showDiagnostics": "Mostrar diagnóstico del sensor",
+    "showMotionDescriptions": "Mostrar pistas descriptivas de movimiento en el menú de curvas",
+    "sensorSampleRate": "Frecuencia de muestreo del sensor (Hz)",
+    "sensorSampleRateDescription": "Con qué frecuencia la pantalla Sensor de movimiento toma una lectura del dispositivo. Bájala si el enlace se cae; súbela para una traza más nítida."
   }
 }

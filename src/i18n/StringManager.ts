@@ -125,38 +125,18 @@ export class StringManager {
   }
 
   /** One-line description of each of the nine curves, keyed by profile id. */
-  public getProfileDescriptions() {
+  public getProfileStrings() {
     return stringProperties.profiles;
   }
 
-  /** "{{letter}} — {{description}}", the label on a curve's combo-box item. */
-  public getProfileLabelPatternProperty(): ReadOnlyProperty<string> {
-    return stringProperties.profileLabelPatternStringProperty;
+  /** Chooser heading and the "{{letter}} — {{description}}" label on a curve's combo-box item. */
+  public getCurveChooserStrings() {
+    return stringProperties.curveChooser;
   }
 
-  /** Heading above the curve chooser. */
-  public getChooseCurveStringProperty(): ReadOnlyProperty<string> {
-    return stringProperties.chooseCurveStringProperty;
-  }
-
-  /** Label for the optional equal-time-dot motion diagram. */
-  public getMotionDiagramStringProperty(): ReadOnlyProperty<string> {
-    return stringProperties.motionDiagramStringProperty;
-  }
-
-  /** Label for the per-screen motion-diagram checkbox. */
-  public getShowMotionDiagramStringProperty(): ReadOnlyProperty<string> {
-    return stringProperties.showMotionDiagramStringProperty;
-  }
-
-  /** Label for optional sample points overlaid on the graph. */
-  public getShowGraphPointsStringProperty(): ReadOnlyProperty<string> {
-    return stringProperties.showGraphPointsStringProperty;
-  }
-
-  /** Label for optional velocity arrows on motion-diagram points. */
-  public getShowVelocityVectorsStringProperty(): ReadOnlyProperty<string> {
-    return stringProperties.showVelocityVectorsStringProperty;
+  /** Motion-diagram label and the checkboxes for the diagram, graph points and velocity vectors. */
+  public getMotionDiagramStrings() {
+    return stringProperties.motionDiagram;
   }
 
   /** Labels for the Position / Velocity toggle. */
@@ -192,6 +172,11 @@ export class StringManager {
   /** Accessibility strings for the Motion Sensor screen. */
   public getMotionSensorA11yStrings(): SensorA11yStrings {
     return stringProperties.a11y.sensor;
+  }
+
+  /** Accessibility strings for every screen, one group per screen key. */
+  public getA11yStrings() {
+    return stringProperties.a11y;
   }
 
   /** Simulation-specific preference labels shown in Preferences → Simulation. */
