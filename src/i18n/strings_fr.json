@@ -15,12 +15,16 @@
     "h": "S'éloigner, faire demi-tour, revenir",
     "i": "Faire des allers-retours"
   },
-  "profileLabelPattern": "{{letter}} — {{description}}",
-  "chooseCurve": "Choisir une courbe",
-  "motionDiagram": "Diagramme de mouvement · points toutes les 0,5 s",
-  "showMotionDiagram": "Afficher le diagramme de mouvement",
-  "showGraphPoints": "Afficher les points sur le graphique",
-  "showVelocityVectors": "Afficher les vecteurs de vitesse",
+  "curveChooser": {
+    "heading": "Choisir une courbe",
+    "labelPattern": "{{letter}} — {{description}}"
+  },
+  "motionDiagram": {
+    "title": "Diagramme de mouvement · points toutes les 0,5 s",
+    "showDiagram": "Afficher le diagramme de mouvement",
+    "showGraphPoints": "Afficher les points sur le graphique",
+    "showVelocityVectors": "Afficher les vecteurs de vitesse"
+  },
   "graphMode": {
     "position": "Position",
     "velocity": "Vitesse"
@@ -52,15 +56,6 @@
     "unavailableInsecure": "La connexion au capteur exige une page sécurisée. Ouvrez cette simulation en HTTPS ou sur localhost.",
     "unavailableBrowser": "Ce navigateur ne peut pas se connecter au capteur. Utilisez Chrome, Edge ou Opera.",
     "rawPositionPattern": "Capteur : {{position}} m"
-  },
-  "preferences": {
-    "title": "Simulation",
-    "matchTolerance": "Tolérance de correspondance (m)",
-    "matchToleranceDescription": "Écart maximal à la courbe cible encore considéré comme une correspondance. La bande dessinée autour de la courbe suit cette valeur.",
-    "showDiagnostics": "Afficher le diagnostic du capteur",
-    "showMotionDescriptions": "Afficher les indications descriptives de mouvement dans le menu des courbes",
-    "sensorSampleRate": "Fréquence d'échantillonnage du capteur (Hz)",
-    "sensorSampleRateDescription": "Fréquence à laquelle l'écran Capteur de mouvement lit le capteur. Abaissez-la si la liaison décroche ; augmentez-la pour un tracé plus fin."
   },
   "a11y": {
     "simulation": {
@@ -114,5 +109,14 @@
         "tryAgainButton": "Effacer l'essai et réessayer"
       }
     }
+  },
+  "preferences": {
+    "title": "Simulation",
+    "matchTolerance": "Tolérance de correspondance (m)",
+    "matchToleranceDescription": "Écart maximal à la courbe cible encore considéré comme une correspondance. La bande dessinée autour de la courbe suit cette valeur.",
+    "showDiagnostics": "Afficher le diagnostic du capteur",
+    "showMotionDescriptions": "Afficher les indications descriptives de mouvement dans le menu des courbes",
+    "sensorSampleRate": "Fréquence d'échantillonnage du capteur (Hz)",
+    "sensorSampleRateDescription": "Fréquence à laquelle l'écran Capteur de mouvement lit le capteur. Abaissez-la si la liaison décroche ; augmentez-la pour un tracé plus fin."
   }
 }

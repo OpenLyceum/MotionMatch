@@ -15,12 +15,16 @@
     "h": "Walk away, turn around, come back",
     "i": "Walk back and forth"
   },
-  "profileLabelPattern": "{{letter}} — {{description}}",
-  "chooseCurve": "Choose a curve",
-  "motionDiagram": "Motion diagram · dots every 0.5 s",
-  "showMotionDiagram": "Show motion diagram",
-  "showGraphPoints": "Show points on graph",
-  "showVelocityVectors": "Show velocity vectors",
+  "curveChooser": {
+    "heading": "Choose a curve",
+    "labelPattern": "{{letter}} — {{description}}"
+  },
+  "motionDiagram": {
+    "title": "Motion diagram · dots every 0.5 s",
+    "showDiagram": "Show motion diagram",
+    "showGraphPoints": "Show points on graph",
+    "showVelocityVectors": "Show velocity vectors"
+  },
   "graphMode": {
     "position": "Position",
     "velocity": "Velocity"
@@ -52,15 +56,6 @@
     "unavailableInsecure": "Connecting to the sensor needs a secure page. Open this simulation over HTTPS, or on localhost.",
     "unavailableBrowser": "This browser cannot connect to the sensor. Use Chrome, Edge, or Opera.",
     "rawPositionPattern": "Sensor: {{position}} m"
-  },
-  "preferences": {
-    "title": "Simulation",
-    "matchTolerance": "Match tolerance (m)",
-    "matchToleranceDescription": "How far from the target curve still counts as a match. The band drawn around the curve grows and shrinks with this value.",
-    "showDiagnostics": "Show sensor diagnostics",
-    "showMotionDescriptions": "Show descriptive motion hints in the curve menu",
-    "sensorSampleRate": "Sensor sample rate (Hz)",
-    "sensorSampleRateDescription": "How often the Motion Sensor screen takes a reading from the device. Lower it if a link keeps dropping; raise it for a crisper trace."
   },
   "a11y": {
     "simulation": {
@@ -114,5 +109,14 @@
         "tryAgainButton": "Clear the run and try again"
       }
     }
+  },
+  "preferences": {
+    "title": "Simulation",
+    "matchTolerance": "Match tolerance (m)",
+    "matchToleranceDescription": "How far from the target curve still counts as a match. The band drawn around the curve grows and shrinks with this value.",
+    "showDiagnostics": "Show sensor diagnostics",
+    "showMotionDescriptions": "Show descriptive motion hints in the curve menu",
+    "sensorSampleRate": "Sensor sample rate (Hz)",
+    "sensorSampleRateDescription": "How often the Motion Sensor screen takes a reading from the device. Lower it if a link keeps dropping; raise it for a crisper trace."
   }
 }

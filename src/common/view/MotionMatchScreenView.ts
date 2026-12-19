@@ -164,34 +164,34 @@ export class MotionMatchScreenView extends ScreenView {
 
     const motionDiagramCheckbox = new Checkbox(
       showMotionDiagramProperty,
-      new Text(strings.getShowMotionDiagramStringProperty(), {
+      new Text(strings.getMotionDiagramStrings().showDiagramStringProperty, {
         font: LEGEND_FONT,
         fill: MotionMatchColors.textColorProperty,
         maxWidth: MOTION_MATCH_SCREEN_VIEW_SETTINGS.MOTION_DIAGRAM_CHECKBOX_MAX_WIDTH,
       }),
-      { accessibleName: strings.getShowMotionDiagramStringProperty() },
+      { accessibleName: strings.getMotionDiagramStrings().showDiagramStringProperty },
     );
     const motionDiagramLabelsCheckbox = new Checkbox(
       showGraphPointsProperty,
-      new Text(strings.getShowGraphPointsStringProperty(), {
+      new Text(strings.getMotionDiagramStrings().showGraphPointsStringProperty, {
         font: LEGEND_FONT,
         fill: MotionMatchColors.textColorProperty,
         maxWidth: MOTION_MATCH_SCREEN_VIEW_SETTINGS.MOTION_DIAGRAM_LABELS_CHECKBOX_MAX_WIDTH,
       }),
       {
-        accessibleName: strings.getShowGraphPointsStringProperty(),
+        accessibleName: strings.getMotionDiagramStrings().showGraphPointsStringProperty,
         enabledProperty: showMotionDiagramProperty,
       },
     );
     const velocityVectorsCheckbox = new Checkbox(
       showVelocityVectorsProperty,
-      new Text(strings.getShowVelocityVectorsStringProperty(), {
+      new Text(strings.getMotionDiagramStrings().showVelocityVectorsStringProperty, {
         font: LEGEND_FONT,
         fill: MotionMatchColors.textColorProperty,
         maxWidth: MOTION_MATCH_SCREEN_VIEW_SETTINGS.VELOCITY_VECTORS_CHECKBOX_MAX_WIDTH,
       }),
       {
-        accessibleName: strings.getShowVelocityVectorsStringProperty(),
+        accessibleName: strings.getMotionDiagramStrings().showVelocityVectorsStringProperty,
         enabledProperty: showMotionDiagramProperty,
       },
     );

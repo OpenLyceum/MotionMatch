@@ -43,7 +43,7 @@ export class MotionDiagramNode extends Node {
         MOTION_DIAGRAM_NODE_SETTINGS.CHILDREN_CORNER_Y,
         { fill: MotionMatchColors.trackColorProperty },
       ),
-      new Text(StringManager.getInstance().getMotionDiagramStringProperty(), {
+      new Text(StringManager.getInstance().getMotionDiagramStrings().titleStringProperty, {
         font: new PhetFont(MOTION_DIAGRAM_NODE_SETTINGS.CHILDREN_FONT_SIZE),
         fill: MotionMatchColors.textColorProperty,
         left: MOTION_DIAGRAM_NODE_SETTINGS.CHILDREN_LEFT,
