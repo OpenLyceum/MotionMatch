@@ -1,8 +1,9 @@
-# Implementation notes — Motion Match
+# Motion Match — Implementation Notes
 
-Architecture, and the things that will bite.
+Architecture, PASCO BLE/USB transport details, and the things that will bite. Target curves,
+sampling, differentiation and scoring are in [model.md](./model.md).
 
-## Shape of the sim
+## Architecture
 
 ```
 src/
@@ -32,7 +33,9 @@ This is deliberate: a student who has done the mouse version should recognise
 the sensor version instantly, and the only way to guarantee that is for it to be
 literally the same view.
 
-## The source abstraction
+## Key design decisions
+
+### The source abstraction
 
 `TPositionSource` is the seam. It answers one question — where is the walker
 right now, in metres from the sensor — and the model samples that answer on its
@@ -328,37 +331,22 @@ All four Preferences → Simulation Properties (`positionToleranceProperty`,
 
 ## Testing
 
-Requires Node >= 26 (`engines.node` / `devEngines.runtime`); TypeScript tooling
-scripts run natively with `node`.
-
-Transports cannot be exercised headless, which is exactly why the pure layers
+Transports cannot be exercised headless, which is why the pure protocol, math and scoring layers
 are covered under `npm test` (Vitest):
 
-- `tests/common/model/profiles.test.ts` — range, derivative agreement,
-  continuity across smoothed corners
-- `tests/common/model/scoring.test.ts` — the tolerance boundary, exactly
-- `tests/common/model/motionMath.test.ts` — the differentiator, including its ends
-- `tests/common/model/MotionMatchModel.test.ts` — run state machine and sample count
-- `tests/common/model/MotionSensorSource.test.ts`,
-  `tests/sensor/model/PascoMotionProtocol.test.ts`,
-  `tests/sensor/model/UsbMotionSensor.test.ts` — protocol framing, streaming
-  watchdog, and mocked USB transport
-- `tests/memory-leak.test.ts` — WeakRef/GC regression suite (`MotionMatchModel`,
-  plus `describeDisposalLeaks` with `keepAlive` helpers over `MotionSensorSource`,
-  `PointerPositionSource`, `SimulationScreenSummaryContent`,
-  `MotionSensorScreenSummaryContent`, `ScoreCardNode`, `MotionDiagramNode`, and
-  `PlayAreaNode`)
+- `tests/common/model/profiles.test.ts` — range, derivative agreement, continuity across smoothed
+  corners.
+- `tests/common/model/scoring.test.ts` — exact tolerance-band boundary grading.
+- `tests/common/model/motionMath.test.ts` — 5-sample differentiator, including slid endpoint
+  windows.
+- `tests/common/model/MotionMatchModel.test.ts` — run state machine and exact `index × 0.05 s`
+  sample counts.
+- `tests/common/model/MotionSensorSource.test.ts`, `tests/sensor/model/PascoMotionProtocol.test.ts`
+  and `tests/sensor/model/UsbMotionSensor.test.ts` — protocol framing, streaming silence watchdog
+  and mocked WebUSB transport.
+- `tests/memory-leak.test.ts` — WeakRef/GC regression across `MotionMatchModel`,
+  `MotionSensorSource`, `PointerPositionSource`, both `*ScreenSummaryContent` classes,
+  `ScoreCardNode`, `MotionDiagramNode` and `PlayAreaNode`.
 
-Additional checks:
-
-- `npm run test:soak` — headless (`tests/soak/headless.soak.ts` via
-  `npm run test:soak:headless`) and browser Reset-All (`tests/soak/browser.spec.ts`
-  via `npm run test:soak:browser`) memory soaks
-- `npm run test:fuzz` (`test:fuzz:quick`, `test:fuzz:long`) — exercises real
-  construction of both screens in a browser (`tests/fuzz/fuzz.spec.ts`). It is
-  how the `PASCOBLEDevice` constructor throw was found; run `npm run test:fuzz:quick`
-  after touching anything in the sensor path.
-- `npm run test:architecture` — Node test runner specs
-  (`tests/architecture.node-test.ts`, `tests/biome-plugins.node-test.ts`)
-
-CI gate: `npm run lint && npm run check && npm run check:architecture && npm run check:unused && npm run build && npm test`.
+After touching anything in the sensor path, also run `npm run test:fuzz:quick` (`tests/fuzz/fuzz.spec.ts`)
+to exercise real browser screen construction.

@@ -1,13 +1,14 @@
-# Model — Motion Match
+# Motion Match — Model
 
-What the sim computes, and why it computes it that way.
+What the sim computes, and why it computes it that way. Architecture and PASCO protocol details are
+in [implementation-notes.md](./implementation-notes.md).
 
-## The activity
+## Overview
 
 A student is shown one of nine motion graphs and tries to reproduce it — by
-dragging a figure with the mouse, or by walking in front of a PASCO Wireless
-Motion Sensor. Their own motion is drawn on the same axes as the target, and
-scored against it.
+dragging a figure with the mouse (**Simulation** screen), or by walking in front of a PASCO
+Wireless Motion Sensor (**Motion Sensor** screen). Their own motion is drawn on the same axes as
+the target, and scored against it.
 
 The physics content is entirely in the reading of the graphs: what a slope
 means, what a zero slope means, and how a position graph and a velocity graph of
@@ -131,3 +132,22 @@ connection stays open for another attempt.
 A reading of exactly 0 means no echo returned: there was nothing within
 0.15–4 m in front of the sensor to reflect off. This is a measurement result,
 not a fault, which is why the sim clamps rather than rejects it.
+
+## Simplifications and assumptions
+
+- **Constant speed of sound (`344 m/s`).** Distance is computed from round-trip echo time assuming
+  `c = 344 m/s` (`~21 °C` dry air); room-temperature variations shift distance by well under `1 %`.
+- **Velocity-only corner smoothing.** Piecewise-linear targets D, F and G blend `dx/dt` across
+  `0.4 s` with a cubic smoothstep while keeping `x(t)` unrounded so target position curves match
+  the printed worksheet.
+- **Clamped `0–2 m` track and no-echo readings.** Zero echo times (no target within `0.15–4 m`) and
+  positions past `2 m` clamp to `[0, 2] m` rather than aborting the run.
+- **Host-side 5-point differentiation.** Both screens differentiate recorded `20 Hz` positions with
+  a 5-sample (`±0.1 s`) least-squares window rather than using the sensor's internal velocity
+  estimate, introducing slight smoothing across sharp turnarounds.
+
+## References
+
+- PASCO Scientific, *MatchGraph!* activity sheet (`012-14624B`) — source of target profiles A–I.
+- PASCO Scientific, *Wireless Motion Sensor (PS-3219) Manual* (`012-15196`) — ultrasonic ranging
+  dead zone (`0.15 m`), echo-rate distance ceiling (`c / 2f`), and BLE/USB operation.
