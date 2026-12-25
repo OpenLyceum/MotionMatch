@@ -3,7 +3,8 @@ import { TRACE_SETTINGS } from "../../MotionMatchConstants.js";
  * Trace.ts
  *
  * The student's recorded run: position sampled on the model's fixed clock, plus
- * the velocity derived from it.
+ * the velocity derived from it. Sample times may skip: when the sensor had no
+ * position to give, there is a gap, not an invented sample.
  *
  * Velocity is always differentiated here, host-side, even on the Motion Sensor
  * screen where the device could report its own. Two reasons: the sensor's
@@ -12,11 +13,11 @@ import { TRACE_SETTINGS } from "../../MotionMatchConstants.js";
  * trip instead of three keeps the poll rate up.
  */
 
-import { DERIVATIVE_WINDOW_SAMPLES } from "../../MotionMatchConstants.js";
-import { differentiate, type Sample } from "./motionMath.js";
+import { DERIVATIVE_WINDOW_SAMPLES, SAMPLE_PERIOD_S } from "../../MotionMatchConstants.js";
+import { differentiate, type Sample, splitAtGaps } from "./motionMath.js";
 
-/** Five 20 Hz samples span the requested 200 ms smoothing interval. */
-const SMOOTHING_WINDOW_SAMPLES: number = TRACE_SETTINGS.SMOOTHING_WINDOW_SAMPLES;
+/** Neighbouring samples farther apart than this, in seconds, have a gap between them. */
+export const MAXIMUM_SAMPLE_SPACING_S = TRACE_SETTINGS.GAP_THRESHOLD_PERIODS * SAMPLE_PERIOD_S;
 
 export class Trace {
   /** Position samples, in metres, in recording order. */
@@ -24,30 +25,17 @@ export class Trace {
 
   /** Cached velocity series; invalidated whenever a sample is added. */
   private velocityCache: Sample[] | null = null;
-  /** Causal smoothed values, finalized as each raw sample arrives. */
-  private smoothedSamples: Sample[] = [];
 
   /** Records one position sample. */
   public add(time: number, position: number): void {
     this.samples.push({ time: time, value: position });
-    const smoothingStart = Math.max(0, this.samples.length - SMOOTHING_WINDOW_SAMPLES);
-    const smoothingWindow = this.samples.slice(smoothingStart);
-    this.smoothedSamples.push({
-      time: time,
-      value: smoothingWindow.reduce((sum, sample) => sum + sample.value, 0) / smoothingWindow.length,
-    });
     this.velocityCache = null;
   }
 
   /** Discards the run. */
   public clear(): void {
     this.samples = [];
-    this.smoothedSamples = [];
     this.velocityCache = null;
-  }
-
-  public get length(): number {
-    return this.samples.length;
   }
 
   public get isEmpty(): boolean {
@@ -60,24 +48,17 @@ export class Trace {
   }
 
   /**
-   * Position samples with a short trailing average. Each value is finalized
-   * when recorded, so later samples cannot alter the displayed past.
+   * Centered velocity from raw positions; the newest edge is revised as samples
+   * arrive. Each stretch between gaps is differentiated on its own, so a gap
+   * never turns into a slope. A lone sample between gaps has no slope to give
+   * and is left out.
    */
-  public getSmoothedPositionSamples(): readonly Sample[] {
-    return this.smoothedSamples;
-  }
-
-  /** Centered velocity from raw positions; the newest edge is revised as samples arrive. */
   public getVelocitySamples(): readonly Sample[] {
     if (this.velocityCache === null) {
-      this.velocityCache = differentiate(this.samples, DERIVATIVE_WINDOW_SAMPLES);
+      const segments = splitAtGaps(this.samples, MAXIMUM_SAMPLE_SPACING_S);
+      const usable = segments.length === 1 ? segments : segments.filter((segment) => segment.length > 1);
+      this.velocityCache = usable.flatMap((segment) => differentiate(segment, DERIVATIVE_WINDOW_SAMPLES));
     }
     return this.velocityCache;
-  }
-
-  /** Position of the most recent sample, or null before the first one. */
-  public getLatestPosition(): number | null {
-    const last = this.samples[this.samples.length - 1];
-    return last === undefined ? null : last.value;
   }
 }

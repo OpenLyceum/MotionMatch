@@ -12,6 +12,7 @@ import { type EmptySelfOptions, optionize } from "scenerystack/phet-core";
 import { Screen, type ScreenOptions } from "scenerystack/sim";
 import type { Tandem } from "scenerystack/tandem";
 import { createMotionSensorIcon } from "../common/MotionMatchScreenIcons.js";
+import { interruptRunWhenAway } from "../common/view/interruptRunWhenAway.js";
 import { MotionMatchKeyboardHelpContent } from "../common/view/MotionMatchKeyboardHelpContent.js";
 import { MotionMatchScreenView } from "../common/view/MotionMatchScreenView.js";
 import { StringManager } from "../i18n/StringManager.js";
@@ -42,12 +43,13 @@ export class MotionSensorScreen extends Screen<MotionSensorModel, MotionMatchScr
       optionize<MotionSensorScreenOptions, EmptySelfOptions, ScreenOptions>()(
         {
           backgroundColorProperty: MotionMatchColors.backgroundColorProperty,
-          createKeyboardHelpNode: () => new MotionMatchKeyboardHelpContent(),
+          createKeyboardHelpNode: () => new MotionMatchKeyboardHelpContent({ hasMovableWalker: false }),
           homeScreenIcon: createMotionSensorIcon(),
           navigationBarIcon: createMotionSensorIcon(),
         },
         options,
       ),
     );
+    interruptRunWhenAway(this);
   }
 }

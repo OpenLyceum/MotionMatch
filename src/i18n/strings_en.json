@@ -20,7 +20,7 @@
     "labelPattern": "{{letter}} — {{description}}"
   },
   "motionDiagram": {
-    "title": "Motion diagram · dots every 0.5 s",
+    "titlePattern": "Motion diagram · dots every {{period}} s",
     "showDiagram": "Show motion diagram",
     "showGraphPoints": "Show points on graph",
     "showVelocityVectors": "Show velocity vectors"
@@ -42,7 +42,8 @@
     "tryAgain": "Try Again",
     "getReady": "Get ready…",
     "scorePattern": "Match: {{score}}%",
-    "connectFirst": "Connect a sensor to start"
+    "connectFirst": "Connect a sensor to start",
+    "readingsLost": "No readings from the sensor. Stand in front of it and try again."
   },
   "sensor": {
     "connectBluetooth": "Connect by Bluetooth",
@@ -53,11 +54,24 @@
     "statusConnected": "Connected",
     "statusError": "Connection problem",
     "lostConnection": "The sensor disconnected.",
+    "connectFailed": "Could not connect to the sensor. Check that it is switched on and not in use elsewhere, then try again.",
+    "notResponding": "The sensor stopped answering. Connect it again.",
     "unavailableInsecure": "Connecting to the sensor needs a secure page. Open this simulation over HTTPS, or on localhost.",
     "unavailableBrowser": "This browser cannot connect to the sensor. Use Chrome, Edge, or Opera.",
     "rawPositionPattern": "Sensor: {{position}} m"
   },
   "a11y": {
+    "common": {
+      "recordingStarted": "Recording.",
+      "walkerPosition": "{{position}} meters from the sensor.",
+      "walkingSpeed": "Walking speed {{speed}} meters per second.",
+      "keyboardHelp": {
+        "walkerHeading": "Walker",
+        "moveWalker": "Move the walker",
+        "moveWalkerSlower": "Move at half speed",
+        "walkingSpeed": "Choose a walking speed (1 is slowest)"
+      }
+    },
     "simulation": {
       "screenSummary": {
         "playArea": "The play area shows a track with a walker you can drag, and a graph with the target curve you are trying to match.",
@@ -73,7 +87,7 @@
       },
       "controls": {
         "walker": "Walker",
-        "walkerHelp": "Move left and right to change your distance from the sensor.",
+        "walkerHelp": "Use the left and right arrow keys to change the distance from the sensor. Press 1 to 3 to choose a walking speed, or hold Shift to walk at half speed.",
         "profileComboBox": "Target curve",
         "profileComboBoxHelp": "Pick which of the nine motion graphs to match.",
         "graphModeRadio": "Graph type",

@@ -91,6 +91,12 @@ export const TIME_TICK_SPACING_S = 1;
 export const POSITION_TICK_SPACING_M = 0.5;
 export const VELOCITY_TICK_SPACING_MPS = 0.25;
 
+/**
+ * Time between the dots of the motion diagram, and between the matching points
+ * on the graph, in seconds.
+ */
+export const DOT_PERIOD_S = 1;
+
 // ── Scoring ───────────────────────────────────────────────────────────────────
 
 /**
@@ -100,11 +106,12 @@ export const VELOCITY_TICK_SPACING_MPS = 0.25;
 export const DEFAULT_POSITION_TOLERANCE_M = 0.125;
 
 /**
- * Half-width of the velocity match band, in m/s. Wider than the position band
- * in proportional terms because velocity is differentiated from the position
- * trace and therefore noisier.
+ * Half-width of the velocity match band, in m/s. It has to stay below the
+ * slowest moving target (0.1 m/s, the start of curve D), or standing still
+ * would count as walking. The sensor's 1 mm resolution becomes about 0.01 m/s
+ * after the five-sample derivative, so the band is still well above the noise.
  */
-export const DEFAULT_VELOCITY_TOLERANCE_MPS = 0.15;
+export const DEFAULT_VELOCITY_TOLERANCE_MPS = 0.08;
 
 /** Bounds accepted for the match-tolerance preference, in metres. */
 export const POSITION_TOLERANCE_RANGE_M = new Range(0.05, 0.3);
@@ -191,18 +198,24 @@ export const MOTION_MATCH_MODEL_SETTINGS = {
   MAXIMUM_DT_S: 0.25,
   /** Slack for the countdown comparison. Three seconds of 0.05 s ticks sums to 2.9999999999999996, which without this would hold the countdown for one extra frame. */
   TIME_EPSILON_S: 1e-9,
+  /** How long a recording may go without a position before the run is given up, in seconds. Shorter losses are left as gaps in the trace. */
+  MAXIMUM_GAP_S: 2,
 } as const;
 
 /** Settings for common/model/MotionSensorSource.ts. */
 export const MOTION_SENSOR_SOURCE_SETTINGS = {
   /** How long a stream may say nothing before the run gives up on it and polls instead. Long enough to cover a slow first sample at the lowest rate the preference allows, short enough that a run of ten seconds still gets a trace. */
   STREAM_SILENCE_TIMEOUT_MS: 1000,
+  /** How long the last reading still stands for where the student is. Covers a missed echo or a late reply; after that there is no current position. */
+  READING_HOLD_MS: 300,
+  /** Shortest distance the PS-3219 can measure (m). A missed echo reads as zero, so anything nearer than this is no reading at all. */
+  MINIMUM_RANGE_M: 0.15,
 } as const;
 
 /** Settings for common/model/Trace.ts. */
 export const TRACE_SETTINGS = {
-  /** Five 20 Hz samples span the requested 200 ms smoothing interval. */
-  SMOOTHING_WINDOW_SAMPLES: 5,
+  /** Samples farther apart than this many sample periods have a gap between them (dimensionless). */
+  GAP_THRESHOLD_PERIODS: 1.5,
 } as const;
 
 /** Settings for common/model/scoring.ts. */
@@ -225,6 +238,10 @@ export const MATCH_CHART_NODE_SETTINGS = {
   TOP_INSET: 8,
   /** Right inset (px). */
   RIGHT_INSET: 10,
+  /** Decimal places on a fractional position or time tick label (digits). */
+  TICK_DECIMAL_PLACES: 1,
+  /** Decimal places on a fractional velocity tick label: the ticks are 0.25 m/s apart (digits). */
+  VELOCITY_TICK_DECIMAL_PLACES: 2,
   /** Tick label font size (px). */
   TICK_LABEL_FONT_SIZE: 11,
   /** Axis label font size (px). */
@@ -276,10 +293,9 @@ export const MOTION_MATCH_SCREEN_VIEW_SETTINGS = {
   LEGEND_LEFT_OFFSET: 44, // px
   LEGEND_TOP_OFFSET: 6, // px
   CONSTRUCTOR_TOP_OFFSET: 10, // px
-  CONSTRUCTOR_BOTTOM_OFFSET: 14, // px
+  SCORE_CARD_RIGHT_OFFSET: 14, // px
 
-  MOTION_DIAGRAM_CONTROL_ITEM_2_SPACING: 6, // px
-  MOTION_DIAGRAM_CONTROL_ITEM_3_SPACING: 6, // px
+  VELOCITY_VECTORS_INDENT_SPACING: 6, // px
 
   /** Legend font size (px). */
   LEGEND_FONT_SIZE: 12,
@@ -287,8 +303,8 @@ export const MOTION_MATCH_SCREEN_VIEW_SETTINGS = {
   LEGEND_SPACING: 24,
   /** Motion diagram checkbox max width (px). */
   MOTION_DIAGRAM_CHECKBOX_MAX_WIDTH: 300,
-  /** Motion diagram labels checkbox max width (px). */
-  MOTION_DIAGRAM_LABELS_CHECKBOX_MAX_WIDTH: 276,
+  /** Graph points checkbox max width (px). */
+  GRAPH_POINTS_CHECKBOX_MAX_WIDTH: 300,
   /** Velocity vectors checkbox max width (px). */
   VELOCITY_VECTORS_CHECKBOX_MAX_WIDTH: 276,
   /** Motion diagram control spacing (px). */
@@ -309,6 +325,15 @@ export const MOTION_MATCH_SCREEN_VIEW_SETTINGS = {
 
 /** Settings for common/view/PlayAreaNode.ts. */
 export const PLAY_AREA_NODE_SETTINGS = {
+  /** Walking speeds for the arrow keys, chosen with keys 1 to 3 (m/s). Between them, and with Shift halving each, every velocity target is within reach. */
+  WALKING_SPEEDS_MPS: [0.2, 0.4, 0.6],
+  /** Index of the walking speed a fresh screen starts with (count). */
+  DEFAULT_WALKING_SPEED_INDEX: 1,
+  /** Fraction of the walking speed used while Shift is held (dimensionless). */
+  SHIFT_SPEED_FACTOR: 0.5,
+  /** Decimal places in a spoken position or speed (digits). */
+  SPOKEN_DECIMAL_PLACES: 2,
+
   CONSTRUCTOR_TOP_OFFSET: 10, // px
   SENSOR_BODY_Y_OFFSET: 14, // px
 
@@ -360,6 +385,7 @@ export const PROFILE_CONTROL_SETTINGS = {
 export const RUN_CONTROL_SETTINGS = {
   COUNTDOWN_TEXT_MAX_WIDTH_OFFSET: 40, // px
   CONNECT_FIRST_TEXT_MAX_WIDTH_OFFSET: 40, // px
+  READINGS_LOST_TEXT_LINE_WRAP_OFFSET: 40, // px
 
   /** Score font size (px). */
   SCORE_FONT_SIZE: 26,
@@ -397,8 +423,8 @@ export const SCORE_CARD_NODE_SETTINGS = {
 export const SENSOR_PANEL_SETTINGS = {
   STATUS_ROW_MAX_WIDTH_OFFSET: 60, // px
   DEVICE_NAME_TEXT_MAX_WIDTH_OFFSET: 40, // px
-  ERROR_TEXT_MAX_WIDTH_OFFSET: 40, // px
-  UNAVAILABLE_TEXT_MAX_WIDTH_OFFSET: 40, // px
+  ERROR_TEXT_LINE_WRAP_OFFSET: 40, // px
+  UNAVAILABLE_TEXT_LINE_WRAP_OFFSET: 40, // px
   DIAGNOSTICS_TEXT_MAX_WIDTH_OFFSET: 40, // px
   MEASUREMENT_LIST_TEXT_MAX_WIDTH_OFFSET: 40, // px
   RAW_READING_TEXT_MAX_WIDTH_OFFSET: 40, // px
@@ -451,9 +477,9 @@ export const MOTION_MATCH_PREFERENCES_NODE_SETTINGS = {
   /** Content width (px). */
   CONTENT_WIDTH: 440,
   /** Tolerance control delta (control/model units). */
-  TOLERANCE_CONTROL_DELTA: 0.05,
+  TOLERANCE_CONTROL_DELTA: 0.025,
   /** Tolerance control decimal places (digits). */
-  TOLERANCE_CONTROL_DECIMAL_PLACES: 2,
+  TOLERANCE_CONTROL_DECIMAL_PLACES: 3,
   /** Constructor spacing (px). */
   CONSTRUCTOR_SPACING: 12,
 } as const;

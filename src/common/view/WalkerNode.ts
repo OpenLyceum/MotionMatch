@@ -13,6 +13,7 @@ import { WALKER_NODE_SETTINGS } from "../../MotionMatchConstants.js";
 import type { TReadOnlyProperty } from "scenerystack/axon";
 import { Shape } from "scenerystack/kite";
 import { Circle, Node, Path } from "scenerystack/scenery";
+import { AccessibleDraggableOptions } from "scenerystack/scenery-phet";
 import MotionMatchColors from "../../MotionMatchColors.js";
 import { WALKER_HEIGHT } from "../../MotionMatchConstants.js";
 
@@ -68,8 +69,9 @@ export class WalkerNode extends Node {
       children: [head, limbs],
       cursor: providedOptions.draggable ? "ew-resize" : null,
       // A plain Node needs to be told it is interactive; sun controls do this
-      // for themselves, this one does not.
-      ...(providedOptions.draggable ? { tagName: "div", focusable: true } : {}),
+      // for themselves, this one does not. These options also give it a role, so
+      // a screen reader passes the arrow keys through.
+      ...(providedOptions.draggable ? AccessibleDraggableOptions : {}),
       accessibleName: providedOptions.accessibleName,
       accessibleHelpText: providedOptions.accessibleHelpText,
       ...(providedOptions.visibleProperty ? { visibleProperty: providedOptions.visibleProperty } : {}),

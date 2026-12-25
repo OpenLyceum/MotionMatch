@@ -12,7 +12,9 @@
  * clock cannot lose events. That trick is specific to *counting*: totals can be
  * differenced over any interval. Position is a continuous signal that is sampled,
  * not accumulated, so the contract here is deliberately different — the source
- * publishes its most recent reading and the model decides when to look.
+ * publishes its most recent reading and the model decides when to look. A
+ * reading that is too old to describe the present is no longer an answer, so
+ * `getCurrentPosition` returns null rather than repeating it.
  */
 
 import type { TReadOnlyProperty } from "scenerystack/axon";
@@ -30,8 +32,17 @@ export type PositionSourceTypeValue = (typeof PositionSourceType)[keyof typeof P
 export type TPositionSource = {
   readonly sourceType: PositionSourceTypeValue;
 
-  /** Most recent reading, in metres from the sensor. */
+  /** Most recent reading, in metres from the sensor, however old. For display. */
   readonly positionProperty: TReadOnlyProperty<number>;
+
+  /**
+   * Whether `positionProperty` holds a real reading yet. Always true for the
+   * pointer; false on the sensor screen until the first echo comes back.
+   */
+  readonly hasPositionProperty: TReadOnlyProperty<boolean>;
+
+  /** Where the walker is now, in metres, or null when the source cannot say. */
+  getCurrentPosition(): number | null;
 
   /**
    * Whether the source can currently supply readings. The pointer source is

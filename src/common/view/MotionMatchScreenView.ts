@@ -51,6 +51,7 @@ export type MotionMatchScreenViewOptions = MotionMatchScreenViewSelfOptions & Sc
 
 export class MotionMatchScreenView extends ScreenView {
   private readonly chartNode: MatchChartNode;
+  private readonly playAreaNode: PlayAreaNode;
   private readonly model: MotionMatchModel;
   private readonly showMotionDiagramProperty: BooleanProperty;
   private readonly showGraphPointsProperty: BooleanProperty;
@@ -116,12 +117,13 @@ export class MotionMatchScreenView extends ScreenView {
       walkerAccessibleName: a11y.controls.walkerStringProperty,
       walkerAccessibleHelpText: a11y.controls.walkerHelpStringProperty,
       ...(providedOptions.sensorSource
-        ? { hasPositionProperty: providedOptions.sensorSource.isAvailableProperty }
+        ? { hasPositionProperty: providedOptions.sensorSource.hasPositionProperty }
         : {}),
     });
     playAreaNode.left = SCREEN_VIEW_MARGIN;
     playAreaNode.top = legend.bottom + MOTION_MATCH_SCREEN_VIEW_SETTINGS.CONSTRUCTOR_TOP_OFFSET;
     this.addChild(playAreaNode);
+    this.playAreaNode = playAreaNode;
 
     // On the pointer-driven simulation screen, begin each selected challenge
     // at the target's exact position at t = 0. The sensor screen has no
@@ -171,16 +173,15 @@ export class MotionMatchScreenView extends ScreenView {
       }),
       { accessibleName: strings.getMotionDiagramStrings().showDiagramStringProperty },
     );
-    const motionDiagramLabelsCheckbox = new Checkbox(
+    const graphPointsCheckbox = new Checkbox(
       showGraphPointsProperty,
       new Text(strings.getMotionDiagramStrings().showGraphPointsStringProperty, {
         font: LEGEND_FONT,
         fill: MotionMatchColors.textColorProperty,
-        maxWidth: MOTION_MATCH_SCREEN_VIEW_SETTINGS.MOTION_DIAGRAM_LABELS_CHECKBOX_MAX_WIDTH,
+        maxWidth: MOTION_MATCH_SCREEN_VIEW_SETTINGS.GRAPH_POINTS_CHECKBOX_MAX_WIDTH,
       }),
       {
         accessibleName: strings.getMotionDiagramStrings().showGraphPointsStringProperty,
-        enabledProperty: showMotionDiagramProperty,
       },
     );
     const velocityVectorsCheckbox = new Checkbox(
@@ -201,18 +202,7 @@ export class MotionMatchScreenView extends ScreenView {
       children: [
         motionDiagramCheckbox,
         new HBox({
-          spacing: MOTION_MATCH_SCREEN_VIEW_SETTINGS.MOTION_DIAGRAM_CONTROL_ITEM_2_SPACING,
-          children: [
-            new Rectangle(0, 0, MOTION_MATCH_SCREEN_VIEW_SETTINGS.MOTION_DIAGRAM_CONTROL_WIDTH, 1, {
-              fill: null,
-              stroke: null,
-              pickable: false,
-            }),
-            motionDiagramLabelsCheckbox,
-          ],
-        }),
-        new HBox({
-          spacing: MOTION_MATCH_SCREEN_VIEW_SETTINGS.MOTION_DIAGRAM_CONTROL_ITEM_3_SPACING,
+          spacing: MOTION_MATCH_SCREEN_VIEW_SETTINGS.VELOCITY_VECTORS_INDENT_SPACING,
           children: [
             new Rectangle(0, 0, MOTION_MATCH_SCREEN_VIEW_SETTINGS.MOTION_DIAGRAM_CONTROL_WIDTH, 1, {
               fill: null,
@@ -222,6 +212,8 @@ export class MotionMatchScreenView extends ScreenView {
             velocityVectorsCheckbox,
           ],
         }),
+        // Not indented: it is about the graph, with or without the diagram.
+        graphPointsCheckbox,
       ],
     });
 
@@ -258,9 +250,18 @@ export class MotionMatchScreenView extends ScreenView {
     this.addChild(resetAllButton);
 
     const scoreCard = new ScoreCardNode(model);
-    scoreCard.right = this.layoutBounds.maxX - SCREEN_VIEW_MARGIN;
-    scoreCard.bottom = resetAllButton.top - MOTION_MATCH_SCREEN_VIEW_SETTINGS.CONSTRUCTOR_BOTTOM_OFFSET;
     this.addChild(scoreCard);
+    // The card is sized by its text, which changes with the score and the
+    // language, so it is anchored by its corner every time its bounds change.
+    const layOutScoreCard = () => {
+      if (scoreCard.bounds.isFinite()) {
+        scoreCard.rightBottom = resetAllButton.leftBottom.minusXY(
+          MOTION_MATCH_SCREEN_VIEW_SETTINGS.SCORE_CARD_RIGHT_OFFSET,
+          0,
+        );
+      }
+    };
+    scoreCard.localBoundsProperty.link(layOutScoreCard);
 
     this.addChild(comboBoxListParent);
 
@@ -272,7 +273,8 @@ export class MotionMatchScreenView extends ScreenView {
           profileControl.comboBox,
           profileControl.graphModeToggle,
           motionDiagramCheckbox,
-          motionDiagramLabelsCheckbox,
+          velocityVectorsCheckbox,
+          graphPointsCheckbox,
           runControl.playPauseButton,
           runControl.tryAgainButton,
           ...(providedOptions.writablePositionProperty ? [playAreaNode.walkerNode] : []),
@@ -284,9 +286,10 @@ export class MotionMatchScreenView extends ScreenView {
       }),
     );
 
-    // Nothing here links against model state directly — the chart and the
-    // panels own their listeners and tear them down themselves.
+    // The chart and the panels own their model listeners and tear them down
+    // themselves; only this view's own links are undone here.
     this.disposeMotionMatchScreenView = () => {
+      scoreCard.localBoundsProperty.unlink(layOutScoreCard);
       showMotionDiagramProperty.dispose();
       showGraphPointsProperty.dispose();
       showVelocityVectorsProperty.dispose();
@@ -321,6 +324,7 @@ export class MotionMatchScreenView extends ScreenView {
 
   public reset(): void {
     this.chartNode.updateTarget();
+    this.playAreaNode.reset();
     this.showMotionDiagramProperty.reset();
     this.showGraphPointsProperty.reset();
     this.showVelocityVectorsProperty.reset();

@@ -25,6 +25,9 @@ export class PointerPositionSource implements TPositionSource {
 
   private readonly availableProperty: BooleanProperty;
 
+  /** Always true: the walker is somewhere from the start. */
+  public readonly hasPositionProperty: BooleanProperty;
+
   public constructor() {
     this.walkerPositionProperty = new NumberProperty(INITIAL_POSITION_M, {
       range: POSITION_RANGE_M,
@@ -34,6 +37,7 @@ export class PointerPositionSource implements TPositionSource {
     // the same contract and the view never branches on source type to decide
     // whether a run may start.
     this.availableProperty = new BooleanProperty(true);
+    this.hasPositionProperty = new BooleanProperty(true);
   }
 
   public get positionProperty(): TReadOnlyProperty<number> {
@@ -42,6 +46,10 @@ export class PointerPositionSource implements TPositionSource {
 
   public get isAvailableProperty(): TReadOnlyProperty<boolean> {
     return this.availableProperty;
+  }
+
+  public getCurrentPosition(): number {
+    return this.walkerPositionProperty.value;
   }
 
   public startSampling(): void {
@@ -64,6 +72,7 @@ export class PointerPositionSource implements TPositionSource {
   public dispose(): void {
     this.walkerPositionProperty.dispose();
     this.availableProperty.dispose();
+    this.hasPositionProperty.dispose();
   }
 }
 

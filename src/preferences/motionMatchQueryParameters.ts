@@ -11,7 +11,7 @@
  * 2. If it should also be user-editable at runtime, surface it as a preference
  *    in MotionMatchPreferencesModel (initialize that Property from this query parameter).
  *
- * Usage: append e.g. `?matchTolerance=0.4` to the sim URL.
+ * Usage: append e.g. `?matchTolerance=0.2` to the sim URL.
  */
 
 import { logGlobal } from "scenerystack/phet-core";

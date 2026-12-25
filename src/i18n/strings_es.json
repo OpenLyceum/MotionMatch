@@ -20,7 +20,7 @@
     "labelPattern": "{{letter}} — {{description}}"
   },
   "motionDiagram": {
-    "title": "Diagrama de movimiento · puntos cada 0,5 s",
+    "titlePattern": "Diagrama de movimiento · un punto cada {{period}} s",
     "showDiagram": "Mostrar diagrama de movimiento",
     "showGraphPoints": "Mostrar puntos en el gráfico",
     "showVelocityVectors": "Mostrar vectores de velocidad"
@@ -42,7 +42,8 @@
     "tryAgain": "Intentar de nuevo",
     "getReady": "Prepárate…",
     "scorePattern": "Coincidencia: {{score}} %",
-    "connectFirst": "Conecta un sensor para empezar"
+    "connectFirst": "Conecta un sensor para empezar",
+    "readingsLost": "No hay lecturas del sensor. Colócate delante de él e inténtalo de nuevo."
   },
   "sensor": {
     "connectBluetooth": "Conectar por Bluetooth",
@@ -53,11 +54,24 @@
     "statusConnected": "Conectado",
     "statusError": "Problema de conexión",
     "lostConnection": "El sensor se desconectó.",
+    "connectFailed": "No se pudo conectar con el sensor. Comprueba que está encendido y que no se usa en otro lugar, e inténtalo de nuevo.",
+    "notResponding": "El sensor dejó de responder. Conéctalo de nuevo.",
     "unavailableInsecure": "Conectarse al sensor necesita una página segura. Abre esta simulación con HTTPS o en localhost.",
     "unavailableBrowser": "Este navegador no puede conectarse al sensor. Usa Chrome, Edge u Opera.",
     "rawPositionPattern": "Sensor: {{position}} m"
   },
   "a11y": {
+    "common": {
+      "recordingStarted": "Grabando.",
+      "walkerPosition": "A {{position}} metros del sensor.",
+      "walkingSpeed": "Velocidad de marcha: {{speed}} metros por segundo.",
+      "keyboardHelp": {
+        "walkerHeading": "Caminante",
+        "moveWalker": "Mover el caminante",
+        "moveWalkerSlower": "Mover a media velocidad",
+        "walkingSpeed": "Elegir una velocidad de marcha (1 es la más lenta)"
+      }
+    },
     "simulation": {
       "screenSummary": {
         "playArea": "El área de juego muestra una pista con un caminante que puedes arrastrar y una gráfica con la curva objetivo que debes reproducir.",
@@ -73,7 +87,7 @@
       },
       "controls": {
         "walker": "Caminante",
-        "walkerHelp": "Muévete a izquierda y derecha para cambiar tu distancia al sensor.",
+        "walkerHelp": "Usa las flechas izquierda y derecha para cambiar la distancia al sensor. Pulsa de 1 a 3 para elegir una velocidad de marcha, o mantén Mayús para caminar a media velocidad.",
         "profileComboBox": "Curva objetivo",
         "profileComboBoxHelp": "Elige cuál de las nueve gráficas de movimiento reproducir.",
         "graphModeRadio": "Tipo de gráfica",

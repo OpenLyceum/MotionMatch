@@ -18,8 +18,13 @@ import { MOTION_SENSOR_SOURCE_SETTINGS } from "../../MotionMatchConstants.js";
  * `connect()` resolves even when it fails. Connection outcomes are UI state, not
  * exceptions: the button listener stays synchronous (so the browser still sees a
  * user gesture), and every outcome lands on `connectionStateProperty` /
- * `errorMessageProperty` where the panel can render it. A cancelled device
+ * `errorProperty` where the panel can render it. A cancelled device
  * picker is not a failure — it returns to DISCONNECTED with no message.
+ *
+ * ── A reading has an age ──────────────────────────────────────────────────────
+ * The last position stays on `sensorPositionProperty` for display, but
+ * `getCurrentPosition` stops returning it once it is too old. A missed echo and
+ * a sensor that has gone quiet look the same from there: no current position.
  */
 
 import { BooleanProperty, NumberProperty, Property, type TReadOnlyProperty } from "scenerystack/axon";
@@ -46,12 +51,30 @@ export const SensorTransport = {
 
 export type SensorTransportValue = (typeof SensorTransport)[keyof typeof SensorTransport];
 
+/** The kinds of failure the panel can explain. */
+export const SensorError = {
+  /** The connection could not be made. */
+  CONNECT_FAILED: "connectFailed",
+  /** Connected, but reads keep failing. */
+  NOT_RESPONDING: "notResponding",
+  /** The link dropped. */
+  DISCONNECTED: "disconnected",
+} as const;
+
+export type SensorErrorValue = (typeof SensorError)[keyof typeof SensorError];
+
 /**
  * How long a stream may say nothing before the run gives up on it and polls
  * instead. Long enough to cover a slow first sample at the lowest rate the
  * preference allows, short enough that a run of ten seconds still gets a trace.
  */
 const STREAM_SILENCE_TIMEOUT_MS: number = MOTION_SENSOR_SOURCE_SETTINGS.STREAM_SILENCE_TIMEOUT_MS;
+
+/** How long the last reading still stands for where the student is. */
+const READING_HOLD_MS: number = MOTION_SENSOR_SOURCE_SETTINGS.READING_HOLD_MS;
+
+/** The nearest distance that can be a real echo, in metres. */
+const MINIMUM_RANGE_M: number = MOTION_SENSOR_SOURCE_SETTINGS.MINIMUM_RANGE_M;
 
 export type MotionSensorSourceOptions = {
   /**
@@ -88,8 +111,15 @@ export class MotionSensorSource implements TPositionSource {
 
   public readonly connectionStateProperty: Property<ConnectionStateValue>;
 
-  /** Human-readable failure text, or null when nothing has gone wrong. */
-  public readonly errorMessageProperty: Property<string | null>;
+  /**
+   * What went wrong, or null when nothing has. A kind rather than a message, so
+   * the panel can say it in the student's language; the browser's own wording
+   * goes to `diagnosticsProperty`.
+   */
+  public readonly errorProperty: Property<SensorErrorValue | null>;
+
+  /** Whether an echo has come back since the connection was made. */
+  public readonly hasPositionProperty: BooleanProperty;
 
   /** Advertised name of the connected device, or null. */
   public readonly deviceNameProperty: Property<string | null>;
@@ -118,7 +148,6 @@ export class MotionSensorSource implements TPositionSource {
   private readonly usbProbeOnly: boolean;
   private readonly usbAcceptAllDevices: boolean;
   private readonly diagnosticsEnabledProperty: TReadOnlyProperty<boolean> | null;
-  private readonly handleUnexpectedDisconnect: () => void;
   private readonly handleSampleRateChange: () => void;
 
   private device: TMotionSensorDevice | null = null;
@@ -133,6 +162,8 @@ export class MotionSensorSource implements TPositionSource {
   /** Invalidates an asynchronous read if sampling stops while it is in flight. */
   private pollingGeneration = 0;
   private consecutiveFailures = 0;
+  /** When the last echo was accepted, on the `performance.now()` clock, or null before the first. */
+  private lastReadingTimeMs: number | null = null;
   private diagnosticsStartTimeMs = 0;
 
   public constructor(providedOptions?: MotionSensorSourceOptions) {
@@ -150,18 +181,12 @@ export class MotionSensorSource implements TPositionSource {
 
     this.sensorPositionProperty = new NumberProperty(0, { range: POSITION_RANGE_M, units: "m" });
     this.connectionStateProperty = new Property<ConnectionStateValue>(ConnectionState.DISCONNECTED);
-    this.errorMessageProperty = new Property<string | null>(null);
+    this.errorProperty = new Property<SensorErrorValue | null>(null);
+    this.hasPositionProperty = new BooleanProperty(false);
     this.deviceNameProperty = new Property<string | null>(null);
     this.availableProperty = new BooleanProperty(false);
     this.measurementListProperty = new Property<string>("");
     this.diagnosticsProperty = new Property<string>("");
-    this.handleUnexpectedDisconnect = () => {
-      this.stopSampling();
-      this.availableProperty.value = false;
-      this.deviceNameProperty.value = null;
-      this.connectionStateProperty.value = ConnectionState.ERROR;
-      this.errorMessageProperty.value = "disconnected";
-    };
 
     // A rate the student can change while a run is in flight has to take effect
     // in that run; re-timing is a stop and a start, both of which are cheap and
@@ -184,6 +209,53 @@ export class MotionSensorSource implements TPositionSource {
   }
 
   /**
+   * Where the student is now, in metres, or null when no echo has come back
+   * recently enough to say. The hold grows with the sample period so the slowest
+   * rate the preference allows does not read as a string of gaps.
+   */
+  public getCurrentPosition(): number | null {
+    if (this.lastReadingTimeMs === null) {
+      return null;
+    }
+    const age = performance.now() - this.lastReadingTimeMs;
+    return age <= Math.max(READING_HOLD_MS, 2 * this.samplePeriodMs) ? this.sensorPositionProperty.value : null;
+  }
+
+  /** Forgets the last reading, so an old position is never shown as a new one. */
+  private clearReading(): void {
+    this.lastReadingTimeMs = null;
+    this.hasPositionProperty.value = false;
+    this.sensorPositionProperty.reset();
+  }
+
+  /**
+   * Lets go of the current device and closes its link. The reference is dropped
+   * first, so nothing the old link does afterwards is mistaken for the new one.
+   * Never rejects: a link that will not close leaves nothing useful to do.
+   */
+  private async releaseDevice(): Promise<void> {
+    const device = this.device;
+    this.device = null;
+    try {
+      await device?.disconnect();
+    } catch {
+      // The device may already be gone.
+    }
+  }
+
+  /** Ends the connection because of a failure, and closes the link behind it. */
+  private fail(error: SensorErrorValue): void {
+    this.stopSampling();
+    this.releaseDevice().catch(() => undefined);
+    this.clearReading();
+    this.availableProperty.value = false;
+    this.deviceNameProperty.value = null;
+    this.measurementListProperty.value = "";
+    this.connectionStateProperty.value = ConnectionState.ERROR;
+    this.errorProperty.value = error;
+  }
+
+  /**
    * Opens the browser's device picker for the given transport and connects.
    * Never rejects.
    *
@@ -197,30 +269,48 @@ export class MotionSensorSource implements TPositionSource {
       return;
     }
 
+    // Not awaited: the picker below must open from the button's own call stack.
+    this.stopSampling();
+    this.releaseDevice().catch(() => undefined);
+    this.clearReading();
     this.connectionStateProperty.value = ConnectionState.CONNECTING;
-    this.errorMessageProperty.value = null;
+    this.errorProperty.value = null;
 
+    const handleUnexpectedDisconnect = () => {
+      // Only the device in use may end the connection; an old one may not.
+      if (this.device === device) {
+        this.fail(SensorError.DISCONNECTED);
+      }
+    };
     const device: TMotionSensorDevice =
       transport === SensorTransport.USB
-        ? new UsbMotionSensor(this.handleUnexpectedDisconnect, {
+        ? new UsbMotionSensor(handleUnexpectedDisconnect, {
             probeOnly: this.usbProbeOnly,
             acceptAllDevices: this.usbAcceptAllDevices,
             logDetails: this.diagnosticsEnabledProperty?.value === true,
           })
-        : new BluetoothMotionSensor(this.handleUnexpectedDisconnect);
+        : new BluetoothMotionSensor(handleUnexpectedDisconnect);
     this.device = device;
 
     try {
       await device.connect();
     } catch (error) {
-      await device.disconnect();
-      this.device = null;
+      if (this.device !== device) {
+        // Dropped, or already reported as a failure, while connecting.
+        await device.disconnect().catch(() => undefined);
+        return;
+      }
       if (error instanceof DeviceSelectionCancelled) {
+        await this.releaseDevice();
         this.connectionStateProperty.value = ConnectionState.DISCONNECTED;
         return;
       }
-      this.connectionStateProperty.value = ConnectionState.ERROR;
-      this.errorMessageProperty.value = error instanceof Error ? error.message : String(error);
+      this.diagnosticsProperty.value = error instanceof Error ? error.message : String(error);
+      this.fail(SensorError.CONNECT_FAILED);
+      return;
+    }
+    if (this.device !== device) {
+      await device.disconnect().catch(() => undefined);
       return;
     }
 
@@ -244,7 +334,9 @@ export class MotionSensorSource implements TPositionSource {
       try {
         await device.setRange(this.range);
       } catch {
-        this.diagnosticsProperty.value = "range unchanged";
+        if (this.device === device) {
+          this.diagnosticsProperty.value = "range unchanged";
+        }
       }
     }
     // The sample period is not sent here: it is an argument to starting the
@@ -254,17 +346,13 @@ export class MotionSensorSource implements TPositionSource {
   /** Tears the link down deliberately. Never rejects. */
   public async disconnect(): Promise<void> {
     this.stopSampling();
-    try {
-      await this.device?.disconnect();
-    } catch {
-      // A disconnect that fails leaves nothing useful to say or do; the state
-      // below is what the student sees either way.
-    }
+    await this.releaseDevice();
+    this.clearReading();
     this.availableProperty.value = false;
     this.deviceNameProperty.value = null;
     this.measurementListProperty.value = "";
     this.diagnosticsProperty.value = "";
-    this.errorMessageProperty.value = null;
+    this.errorProperty.value = null;
     this.connectionStateProperty.value = ConnectionState.DISCONNECTED;
   }
 
@@ -367,7 +455,8 @@ export class MotionSensorSource implements TPositionSource {
       clearInterval(this.pollTimerId);
       this.pollTimerId = null;
     }
-    this.isPolling = false;
+    // `isPolling` is left alone: a round trip still in flight clears it when it
+    // settles, and until then the device would refuse a second read.
     this.isStreaming = false;
     // Asked for unconditionally, not just when this class believes it is
     // streaming. A streaming device keeps its own clock: if the stop is missed
@@ -377,9 +466,9 @@ export class MotionSensorSource implements TPositionSource {
   }
 
   /**
-   * One reading. Skipping a tick because the previous round trip has not
-   * returned is harmless — the model samples the latest value, so a late
-   * reading costs at most one stale sample rather than corrupting the trace.
+   * One reading. A tick is skipped while the previous round trip has not
+   * returned. A short wait costs nothing, because the model samples the latest
+   * value; a long one ages that value out and leaves a gap in the trace.
    */
   private async poll(generation: number): Promise<void> {
     const device = this.device;
@@ -404,10 +493,8 @@ export class MotionSensorSource implements TPositionSource {
         console.warn("[MotionMatch sensor] read failed", error, device.diagnosticText ?? "");
       }
       if (this.consecutiveFailures >= MAXIMUM_CONSECUTIVE_FAILURES) {
-        this.stopSampling();
-        this.availableProperty.value = false;
-        this.connectionStateProperty.value = ConnectionState.ERROR;
-        this.errorMessageProperty.value = error instanceof Error ? error.message : String(error);
+        this.diagnosticsProperty.value = error instanceof Error ? error.message : String(error);
+        this.fail(SensorError.NOT_RESPONDING);
       }
     } finally {
       this.isPolling = false;
@@ -430,16 +517,20 @@ export class MotionSensorSource implements TPositionSource {
     }
 
     this.consecutiveFailures = 0;
-    if (Number.isFinite(metres)) {
-      // Out-of-range echoes read as wild distances; clamping keeps the walker
-      // on the track and the trace on the chart instead of flinging both.
+    // A missed echo reads as zero. The sensor answered, but not with a distance,
+    // so the last position is left to age rather than replaced.
+    if (Number.isFinite(metres) && metres >= MINIMUM_RANGE_M) {
+      // Echoes from beyond the track are clamped to its far end, which keeps
+      // the walker on the track and the trace on the chart.
       this.sensorPositionProperty.value = POSITION_RANGE_M.constrainValue(metres);
+      this.lastReadingTimeMs = performance.now();
+      this.hasPositionProperty.value = true;
     }
   }
 
   /**
-   * No-op. The sensor ranges on its own clock, so a paused or backgrounded sim
-   * must not be mistaken for a stationary student.
+   * No-op. The sensor ranges on its own clock; the model abandons the run when
+   * the screen is left or the page is hidden.
    */
   public step(_dt: number): void {
     // intentionally empty
@@ -448,7 +539,7 @@ export class MotionSensorSource implements TPositionSource {
   /** Returns to the pre-run state without dropping the connection. */
   public reset(): void {
     this.stopSampling();
-    this.sensorPositionProperty.reset();
+    this.clearReading();
   }
 
   public dispose(): void {
@@ -456,15 +547,13 @@ export class MotionSensorSource implements TPositionSource {
     if (this.sampleRateProperty.hasListener(this.handleSampleRateChange)) {
       this.sampleRateProperty.unlink(this.handleSampleRateChange);
     }
-    if (this.device !== null) {
-      // Fire-and-forget: dispose cannot await, and a failed teardown of a link
-      // that is going away anyway has nothing useful to report.
-      this.device.disconnect().catch(() => undefined);
-      this.device = null;
-    }
+    // Fire-and-forget: dispose cannot await, and a failed teardown of a link
+    // that is going away anyway has nothing useful to report.
+    this.releaseDevice().catch(() => undefined);
     this.sensorPositionProperty.dispose();
     this.connectionStateProperty.dispose();
-    this.errorMessageProperty.dispose();
+    this.errorProperty.dispose();
+    this.hasPositionProperty.dispose();
     this.deviceNameProperty.dispose();
     this.measurementListProperty.dispose();
     this.diagnosticsProperty.dispose();

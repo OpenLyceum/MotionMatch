@@ -48,10 +48,13 @@ any interval. Position is a continuous signal that is **sampled**, not
 accumulated, so latest-value semantics are the right contract here. Copying the
 counting trick would have been the obvious mistake.
 
-`step(dt)` is a no-op on the sensor source, and deliberately so rather than
-unimplemented: the sensor keeps ranging whether or not the sim is stepping, and
-pretending otherwise would make a backgrounded tab look like a stationary
-student.
+A latest value has an age, though. `getCurrentPosition()` returns null once the
+last reading is too old, and the model records a gap instead of repeating it;
+`positionProperty` keeps the old value for display only.
+
+`step(dt)` is a no-op on the sensor source: the sensor keeps ranging whether or
+not the sim is stepping. So `interruptRunWhenAway` abandons a run when its screen
+is left or the page is hidden, which also stops the sensor.
 
 ## The PASCO link
 
@@ -70,13 +73,13 @@ Its only raw sample is a two-byte little-endian echo time.
 2. **`connect()` never rejects to the UI.** Connection outcomes are UI state, not
    exceptions. The button listener stays synchronous so the browser still sees a
    user gesture, and every outcome lands on `connectionStateProperty` /
-   `errorMessageProperty`. A dismissed device picker returns to DISCONNECTED
+   `errorProperty`, as a kind the panel translates. A dismissed device picker returns to DISCONNECTED
    with no error — cancelling is not failing.
 
 3. **Polling, not streaming.** `readEchoTime` is one BLE round trip. The poll loop
    is re-entrancy guarded and tolerates `MAXIMUM_CONSECUTIVE_FAILURES` dropped
-   reads before declaring an error; skipping a tick is harmless because the
-   model samples the latest value.
+   reads before declaring an error, and an error closes the device. A tick is
+   skipped while a read is outstanding, even one left over from an earlier run.
 
 ### The range setting, and where the command came from
 
@@ -119,8 +122,8 @@ So short range is `28 00 00 01` and long is `28 00 00 02`, and the reply arrives
 on device service 0 with the same asymmetry as a sample read.
 
 **This was read out of a binary, not captured off the wire.** `?sensorRange=`
-therefore defaults to `long`, which is what the device does anyway, so the
-default path sends nothing new. Confirm `short` against real hardware across the
+therefore defaults to `device`, which sends no command and leaves the sensor on
+the long range it powers up with. Confirm `short` against real hardware across the
 full 0–2 m axis before making it the default.
 
 ### The rest of the command set, and why we use none of it

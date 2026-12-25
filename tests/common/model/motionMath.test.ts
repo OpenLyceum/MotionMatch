@@ -3,7 +3,13 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { differentiate, estimateDerivative, type Sample } from "../../../src/common/model/motionMath.js";
+import {
+  differentiate,
+  estimateDerivative,
+  type Sample,
+  samplesAtInterval,
+  splitAtGaps,
+} from "../../../src/common/model/motionMath.js";
 
 function ramp(slope: number, count: number, dt = 0.05): Sample[] {
   return Array.from({ length: count }, (_, i) => ({ time: i * dt, value: slope * i * dt }));
@@ -60,13 +66,33 @@ describe("differentiate", () => {
       return { time: t, value: t * t };
     });
     const velocity = differentiate(parabola, 5);
-    // Check in the interior, where the window is genuinely centered.
-    for (let i = 5; i < 36; i++) {
+    // The ends count too: a window that has slid inward still answers for its own sample.
+    for (let i = 0; i < parabola.length; i++) {
       const sample = velocity[i];
       expect(sample).toBeDefined();
       if (sample !== undefined) {
         expect(sample.value).toBeCloseTo(2 * sample.time, 2);
       }
     }
+  });
+});
+
+describe("splitAtGaps", () => {
+  it("cuts only where samples are missing", () => {
+    const samples = ramp(1, 6).filter((_sample, i) => i !== 3);
+    expect(splitAtGaps(samples, 0.075).map((segment) => segment.length)).toEqual([3, 2]);
+    expect(splitAtGaps(ramp(1, 6), 0.075)).toHaveLength(1);
+    expect(splitAtGaps([], 0.075)).toEqual([]);
+  });
+});
+
+describe("samplesAtInterval", () => {
+  it("picks whole multiples of the interval by time, whatever is missing", () => {
+    const samples = ramp(1, 61).filter((_sample, i) => i < 5 || i > 10);
+    expect(samplesAtInterval(samples, 1).map((sample) => Math.round(sample.time))).toEqual([0, 1, 2, 3]);
+  });
+
+  it("invents no point at the end of an unfinished run", () => {
+    expect(samplesAtInterval(ramp(1, 20), 1)).toHaveLength(1);
   });
 });

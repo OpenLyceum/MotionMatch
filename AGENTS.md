@@ -68,9 +68,14 @@ None.
 | `tests/common/model/motionMath.test.ts` | unit tests |
 | `tests/common/model/profiles.test.ts` | unit tests |
 | `tests/common/model/scoring.test.ts` | unit tests |
+| `tests/common/model/MotionSensorSource.test.ts` | silent, failing and reconnecting sensors; missed echoes |
+| `tests/common/model/Trace.test.ts` | gaps in the trace |
+| `tests/common/view/` | tick labels; interrupting a run when the screen is left |
 | `tests/memory-leak.test.ts` | `describeDisposalLeaks` over the sim's disposables (shared harness `tests/helpers/memoryLeak.ts`) |
 | `tests/sensor/model/PascoMotionProtocol.test.ts` | unit tests |
+| `tests/sensor/model/BluetoothMotionSensor.test.ts` | reads and teardown against a mocked GATT server |
 | `tests/sensor/model/UsbMotionSensor.test.ts` | unit tests |
+| `tests/browser/` | tab order, focus, announcements, score-card layout — `npm run test:browser` |
 | `tests/fuzz/fuzz.spec.ts` | template fuzz smoke (pointer + keyboard, `?ea`) — `npm run test:fuzz` |
 
 ### Hardware testing
@@ -94,8 +99,8 @@ number is a slider in Preferences → Simulation, and changing it re-times a run
 already in flight. `?sensorStreaming=false` forces polling on a transport that
 would otherwise keep the device's own clock (USB does; Bluetooth cannot).
 `?sensorRange=short` asks the device for its close-range receiver setting; the
-default `long` is what it powers up on, so the default path sends no range
-command at all. The command was recovered from SPARKvue's WebAssembly build, not
+default `device` sends no range command and leaves it on `long`, which is what it
+powers up on. The command was recovered from SPARKvue's WebAssembly build, not
 captured off the wire — verify `short` on hardware before making it the default.
 
 ## Development notes
@@ -115,6 +120,8 @@ captured off the wire — verify `short` on hardware before making it the defaul
   them.
 - **Never accumulate run time in a float.** Sample times are `index × period`.
   An earlier version drifted and ended runs a sample early; tests pin it.
+- **Never sample `positionProperty` for a run.** It keeps the last reading however
+  old; `getCurrentPosition()` returns null when there is no current one.
 - **`dispose()` must stay idempotent** — axon Properties throw on double
   dispose, and the memory-leak suite disposes twice on purpose.
 - **`AxisLine` is shown only in velocity mode**; in position mode (0–2 m) it

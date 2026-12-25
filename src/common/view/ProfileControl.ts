@@ -71,6 +71,9 @@ export class ProfileControl extends MotionMatchPanel {
 
         return {
           value: profile,
+          // Always described: a letter alone says nothing about a curve that
+          // cannot be seen, whatever the hint preference shows on screen.
+          accessibleName: labelProperty,
           createNode: () =>
             new HBox({
               spacing: PROFILE_CONTROL_SETTINGS.COMBO_BOX_SPACING,

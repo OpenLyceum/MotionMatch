@@ -280,4 +280,14 @@ describe("UsbMotionSensor reads", () => {
     await expect(next).resolves.toBe(1000);
     expect(device.transfersIssued).toBe(1);
   });
+
+  it("skips an answer that belongs to another command", async () => {
+    const read = sensor.readEchoTime();
+    await vi.advanceTimersByTimeAsync(0);
+    // The keepalive's result, arriving late.
+    device.send(new Uint8Array([0x00, 0x03, 0xc0, 0x00, 0x00]));
+    await vi.advanceTimersByTimeAsync(0);
+    device.send(new Uint8Array([0xc0, 0x00, READ_ONE_SAMPLE, 0xe8, 0x03]));
+    await expect(read).resolves.toBe(1000);
+  });
 });

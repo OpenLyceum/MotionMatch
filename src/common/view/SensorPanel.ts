@@ -22,7 +22,7 @@ import { SENSOR_PANEL_SETTINGS } from "../../MotionMatchConstants.js";
 import type { TReadOnlyProperty } from "scenerystack/axon";
 import { DerivedProperty, PatternStringProperty } from "scenerystack/axon";
 import { StringUtils } from "scenerystack/phetcommon";
-import { Circle, HBox, Text, VBox } from "scenerystack/scenery";
+import { Circle, HBox, RichText, Text, VBox } from "scenerystack/scenery";
 import { PhetFont } from "scenerystack/scenery-phet";
 import { RectangularPushButton } from "scenerystack/sun";
 import { FLAT_PANEL_PUSH_BUTTON_OPTIONS, LIGHT_SURFACE_TEXT_FILL } from "../../common/MotionMatchButtonOptions.js";
@@ -32,7 +32,12 @@ import { StringManager } from "../../i18n/StringManager.js";
 import MotionMatchColors from "../../MotionMatchColors.js";
 import { CONTROL_PANEL_WIDTH } from "../../MotionMatchConstants.js";
 import { ConnectionState } from "../model/ConnectionState.js";
-import { type MotionSensorSource, SensorTransport, type SensorTransportValue } from "../model/MotionSensorSource.js";
+import {
+  type MotionSensorSource,
+  SensorError,
+  SensorTransport,
+  type SensorTransportValue,
+} from "../model/MotionSensorSource.js";
 import { BluetoothStatus, getBluetoothStatus, isWebUsbAvailable } from "../model/transportSupport.js";
 
 const LABEL_FONT = new PhetFont(SENSOR_PANEL_SETTINGS.LABEL_FONT_SIZE);
@@ -195,24 +200,39 @@ export class SensorPanel extends MotionMatchPanel {
       maxWidth: CONTROL_PANEL_WIDTH - SENSOR_PANEL_SETTINGS.DEVICE_NAME_TEXT_MAX_WIDTH_OFFSET,
     });
 
-    // The library's own error text is English and often a raw DOMException
-    // message; the one failure students actually hit — the sensor going away —
-    // gets a localized sentence instead.
+    // Every failure gets a localized sentence. The browser's own error text is
+    // English and often a raw DOMException message, so it is left to diagnostics.
     const errorTextProperty = new DerivedProperty(
-      [source.errorMessageProperty, sensorStrings.lostConnectionStringProperty],
-      (message, lost) => (message === null ? "" : message === "disconnected" ? lost : message),
+      [
+        source.errorProperty,
+        sensorStrings.connectFailedStringProperty,
+        sensorStrings.notRespondingStringProperty,
+        sensorStrings.lostConnectionStringProperty,
+      ],
+      (error, connectFailed, notResponding, lostConnection) => {
+        switch (error) {
+          case SensorError.CONNECT_FAILED:
+            return connectFailed;
+          case SensorError.NOT_RESPONDING:
+            return notResponding;
+          case SensorError.DISCONNECTED:
+            return lostConnection;
+          default:
+            return "";
+        }
+      },
     );
-    const hasErrorProperty = new DerivedProperty([source.errorMessageProperty], (message) => message !== null);
-    const errorText = new Text(errorTextProperty, {
+    const hasErrorProperty = new DerivedProperty([source.errorProperty], (error) => error !== null);
+    const errorText = new RichText(errorTextProperty, {
       font: MESSAGE_FONT,
       fill: MotionMatchColors.statusErrorColorProperty,
       visibleProperty: hasErrorProperty,
-      maxWidth: CONTROL_PANEL_WIDTH - SENSOR_PANEL_SETTINGS.ERROR_TEXT_MAX_WIDTH_OFFSET,
+      lineWrap: CONTROL_PANEL_WIDTH - SENSOR_PANEL_SETTINGS.ERROR_TEXT_LINE_WRAP_OFFSET,
     });
 
     // Only when neither transport is reachable: with one of them working there
     // is a button to press, and a sentence about the other would be noise.
-    const unavailableText = new Text(
+    const unavailableText = new RichText(
       status === BluetoothStatus.INSECURE_CONTEXT
         ? sensorStrings.unavailableInsecureStringProperty
         : sensorStrings.unavailableBrowserStringProperty,
@@ -220,7 +240,7 @@ export class SensorPanel extends MotionMatchPanel {
         font: MESSAGE_FONT,
         fill: MotionMatchColors.textColorProperty,
         visible: !(bluetoothAvailable || usbAvailable),
-        maxWidth: CONTROL_PANEL_WIDTH - SENSOR_PANEL_SETTINGS.UNAVAILABLE_TEXT_MAX_WIDTH_OFFSET,
+        lineWrap: CONTROL_PANEL_WIDTH - SENSOR_PANEL_SETTINGS.UNAVAILABLE_TEXT_LINE_WRAP_OFFSET,
       },
     );
 

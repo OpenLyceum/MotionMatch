@@ -44,12 +44,13 @@ import { Trace } from "./Trace.js";
 const MAXIMUM_DT_S: number = MOTION_MATCH_MODEL_SETTINGS.MAXIMUM_DT_S;
 
 /**
- * Samples in a complete run. Derived once so the run ends on a sample count
+ * Index of the sample at t = RUN_DURATION_S, the last of a complete run (the
+ * first, at t = 0, has index 0). Derived once so the run ends on a sample count
  * rather than on an accumulated float reaching RUN_DURATION_S — repeatedly
  * adding 0.05 drifts, and a run that ends one sample early or late would make
  * scores incomparable between runs.
  */
-const TOTAL_SAMPLES = roundSymmetric(RUN_DURATION_S / SAMPLE_PERIOD_S);
+const LAST_SAMPLE_INDEX = roundSymmetric(RUN_DURATION_S / SAMPLE_PERIOD_S);
 const TOTAL_COUNTDOWN_SAMPLES = roundSymmetric(COUNTDOWN_S / SAMPLE_PERIOD_S);
 
 /**
@@ -58,6 +59,9 @@ const TOTAL_COUNTDOWN_SAMPLES = roundSymmetric(COUNTDOWN_S / SAMPLE_PERIOD_S);
  * frame.
  */
 const TIME_EPSILON_S: number = MOTION_MATCH_MODEL_SETTINGS.TIME_EPSILON_S;
+
+/** Consecutive samples without a position before a recording is given up. */
+const MAXIMUM_MISSED_SAMPLES = roundSymmetric(MOTION_MATCH_MODEL_SETTINGS.MAXIMUM_GAP_S / SAMPLE_PERIOD_S);
 
 export type MotionMatchModelOptions = {
   /** Which source this screen is locked to. */
@@ -92,6 +96,12 @@ export class MotionMatchModel implements TModel {
   /** True whenever the trace changed, so the view can redraw only when needed. */
   public readonly traceChangedProperty: BooleanProperty;
 
+  /**
+   * True after a run was given up because the source stopped supplying
+   * positions, until the next run starts or the screen is reset.
+   */
+  public readonly readingsLostProperty: BooleanProperty;
+
   /** Whether a run can be started right now. */
   public readonly canStartProperty: TReadOnlyProperty<boolean>;
 
@@ -110,11 +120,15 @@ export class MotionMatchModel implements TModel {
   /** Leftover time not yet consumed by a whole sample period. */
   private timeAccumulator = 0;
 
-  /** How many samples the current run has recorded. Integer, never derived from a float. */
+  /** Index of the next sample to take, counting missed ones. Integer, never derived from a float. */
   private sampleIndex = 0;
+
+  /** Samples in a row for which the source had no position. */
+  private missedSamples = 0;
 
   private readonly resetRunOnChange: () => void;
   private readonly handleSourceAvailability: (available: boolean) => void;
+  private readonly rescoreOnToleranceChange: () => void;
 
   /** Guards against a second dispose(); axon Properties throw if disposed twice. */
   private isDisposed = false;
@@ -133,6 +147,7 @@ export class MotionMatchModel implements TModel {
     this.runTimeProperty = new NumberProperty(0, { units: "s" });
     this.scoreProperty = new Property<number | null>(null);
     this.traceChangedProperty = new BooleanProperty(false);
+    this.readingsLostProperty = new BooleanProperty(false);
 
     this.countdownProperty = new DerivedProperty([this.runStateProperty, this.runTimeProperty], (state, time) =>
       state === RunState.COUNTDOWN ? Math.max(1, Math.ceil(COUNTDOWN_S - time)) : 0,
@@ -152,14 +167,22 @@ export class MotionMatchModel implements TModel {
     this.profileProperty.lazyLink(this.resetRunOnChange);
     this.graphModeProperty.lazyLink(this.resetRunOnChange);
     this.handleSourceAvailability = (available) => {
-      if (
-        !available &&
-        (this.runStateProperty.value === RunState.COUNTDOWN || this.runStateProperty.value === RunState.RECORDING)
-      ) {
-        this.abandonRun();
+      if (!available) {
+        this.interruptRun();
+        // The connection itself is the problem now, and the panel says so.
+        this.readingsLostProperty.value = false;
       }
     };
     this.source.isAvailableProperty.lazyLink(this.handleSourceAvailability);
+
+    // The band on the chart moves with the tolerance, so a score already on
+    // screen has to be counted again against the band now drawn.
+    this.rescoreOnToleranceChange = () => {
+      if (this.scoreProperty.value !== null) {
+        this.updateScore();
+      }
+    };
+    this.positionToleranceProperty?.lazyLink(this.rescoreOnToleranceChange);
   }
 
   /** The target curve as a function of time, for the current mode. */
@@ -185,9 +208,9 @@ export class MotionMatchModel implements TModel {
       : this.trace.getVelocitySamples();
   }
 
-  /** Smoothed position samples for the equal-time-dot motion diagram. */
+  /** Recorded positions, whatever the graph shows, for the motion diagram. */
   public getPositionTraceSamples(): readonly Sample[] {
-    return this.trace.getSmoothedPositionSamples();
+    return this.trace.getPositionSamples();
   }
 
   /** Preview plus official samples, for drawing only. Preview samples are never scored. */
@@ -210,11 +233,13 @@ export class MotionMatchModel implements TModel {
     this.trace.clear();
     this.previewTrace.clear();
     this.source.startSampling();
-    this.previewTrace.add(-COUNTDOWN_S, this.source.positionProperty.value);
+    this.readingsLostProperty.value = false;
     this.scoreProperty.value = null;
     this.runTimeProperty.value = 0;
     this.timeAccumulator = 0;
     this.sampleIndex = 0;
+    this.missedSamples = 0;
+    this.recordSample(this.previewTrace, -COUNTDOWN_S);
     this.runStateProperty.value = RunState.COUNTDOWN;
     this.traceChangedProperty.value = !this.traceChangedProperty.value;
   }
@@ -236,12 +261,46 @@ export class MotionMatchModel implements TModel {
     this.source.stopSampling();
     this.trace.clear();
     this.previewTrace.clear();
+    this.readingsLostProperty.value = false;
     this.scoreProperty.value = null;
     this.runTimeProperty.value = 0;
     this.timeAccumulator = 0;
     this.sampleIndex = 0;
+    this.missedSamples = 0;
     this.runStateProperty.value = RunState.READY;
     this.traceChangedProperty.value = !this.traceChangedProperty.value;
+  }
+
+  /**
+   * Abandons a run in progress because nobody is there to walk it: the screen
+   * was left, the page was hidden, or the source went away. A finished run keeps
+   * its trace and score.
+   */
+  public interruptRun(): void {
+    const state = this.runStateProperty.value;
+    if (state === RunState.COUNTDOWN || state === RunState.RECORDING) {
+      this.abandonRun();
+    }
+  }
+
+  /** Gives up a run whose source stopped supplying positions, and says so. */
+  private abandonRunWithoutReadings(): void {
+    this.abandonRun();
+    this.readingsLostProperty.value = true;
+  }
+
+  /**
+   * Adds the source's current position to `trace`, or leaves a gap there when
+   * the source has none.
+   */
+  private recordSample(trace: Trace, time: number): void {
+    const position = this.source.getCurrentPosition();
+    if (position === null) {
+      this.missedSamples += 1;
+    } else {
+      this.missedSamples = 0;
+      trace.add(time, position);
+    }
   }
 
   private finishRun(): void {
@@ -269,7 +328,7 @@ export class MotionMatchModel implements TModel {
       ) {
         this.timeAccumulator -= SAMPLE_PERIOD_S;
         this.sampleIndex += 1;
-        this.previewTrace.add(-COUNTDOWN_S + this.sampleIndex * SAMPLE_PERIOD_S, this.source.positionProperty.value);
+        this.recordSample(this.previewTrace, -COUNTDOWN_S + this.sampleIndex * SAMPLE_PERIOD_S);
         previewChanged = true;
       }
 
@@ -278,11 +337,17 @@ export class MotionMatchModel implements TModel {
         this.traceChangedProperty.value = !this.traceChangedProperty.value;
       }
       if (this.runTimeProperty.value >= COUNTDOWN_S - TIME_EPSILON_S) {
+        if (this.previewTrace.isEmpty && this.source.getCurrentPosition() === null) {
+          // Nothing at all came back during the countdown.
+          this.abandonRunWithoutReadings();
+          return;
+        }
         this.runTimeProperty.value = 0;
         this.timeAccumulator = 0;
         // t = 0 is the first official sample. Keeping it out of preview makes
         // the boundary explicit and avoids duplicate timestamps in velocity.
-        this.trace.add(0, this.source.positionProperty.value);
+        this.missedSamples = 0;
+        this.recordSample(this.trace, 0);
         this.sampleIndex = 1;
         this.updateScore();
         this.runStateProperty.value = RunState.RECORDING;
@@ -303,15 +368,20 @@ export class MotionMatchModel implements TModel {
 
       // Sample times come from the index, so they are exact multiples of the
       // period however many frames the run took.
-      this.trace.add(this.sampleIndex * SAMPLE_PERIOD_S, this.source.positionProperty.value);
-      this.sampleIndex += 1;
+      const time = this.sampleIndex * SAMPLE_PERIOD_S;
+      this.recordSample(this.trace, time);
+      if (this.missedSamples >= MAXIMUM_MISSED_SAMPLES) {
+        this.abandonRunWithoutReadings();
+        return;
+      }
       recorded = true;
       this.updateScore();
-      this.runTimeProperty.value = this.sampleIndex * SAMPLE_PERIOD_S;
+      this.runTimeProperty.value = time;
 
-      if (this.sampleIndex >= TOTAL_SAMPLES) {
+      if (this.sampleIndex >= LAST_SAMPLE_INDEX) {
         this.finishRun();
       }
+      this.sampleIndex += 1;
     }
 
     if (recorded) {
@@ -340,6 +410,7 @@ export class MotionMatchModel implements TModel {
     this.profileProperty.unlink(this.resetRunOnChange);
     this.graphModeProperty.unlink(this.resetRunOnChange);
     this.source.isAvailableProperty.unlink(this.handleSourceAvailability);
+    this.positionToleranceProperty?.unlink(this.rescoreOnToleranceChange);
     this.countdownProperty.dispose();
     this.canStartProperty.dispose();
     this.profileProperty.dispose();
@@ -348,6 +419,7 @@ export class MotionMatchModel implements TModel {
     this.runTimeProperty.dispose();
     this.scoreProperty.dispose();
     this.traceChangedProperty.dispose();
+    this.readingsLostProperty.dispose();
     this.source.stopSampling();
     this.source.dispose();
   }

@@ -1,20 +1,21 @@
 import { MOTION_DIAGRAM_NODE_SETTINGS } from "../../MotionMatchConstants.js";
 /** Equal-time position dots that make changes in speed visible spatially. */
 
-import type { TReadOnlyProperty } from "scenerystack/axon";
+import { PatternStringProperty, type TReadOnlyProperty } from "scenerystack/axon";
 import { roundSymmetric } from "scenerystack/dot";
 import { Circle, Line, Node, Rectangle, Text } from "scenerystack/scenery";
 import { ArrowNode, PhetFont } from "scenerystack/scenery-phet";
 import { StringManager } from "../../i18n/StringManager.js";
 import MotionMatchColors from "../../MotionMatchColors.js";
-import { RUN_DURATION_S, SAMPLE_PERIOD_S } from "../../MotionMatchConstants.js";
+import { DOT_PERIOD_S } from "../../MotionMatchConstants.js";
 import type { MotionMatchModel } from "../model/MotionMatchModel.js";
+import { samplesAtInterval, splitAtGaps } from "../model/motionMath.js";
 import { LinearTransform } from "./LinearTransform.js";
 
 const HEIGHT: number = MOTION_DIAGRAM_NODE_SETTINGS.HEIGHT;
 const EDGE_INSET: number = MOTION_DIAGRAM_NODE_SETTINGS.EDGE_INSET;
-const DOT_PERIOD_S = 1;
-const SAMPLES_PER_DOT = roundSymmetric(DOT_PERIOD_S / SAMPLE_PERIOD_S);
+/** Dots farther apart than this have a missing one between them, so no arrow joins them. */
+const MAXIMUM_DOT_SPACING_S = 1.5 * DOT_PERIOD_S;
 const VECTOR_Y_OFFSET: number = MOTION_DIAGRAM_NODE_SETTINGS.VECTOR_Y_OFFSET;
 
 export class MotionDiagramNode extends Node {
@@ -33,6 +34,17 @@ export class MotionDiagramNode extends Node {
     const vectors = new Node({ visibleProperty: showVelocityVectorsProperty });
     const baselineY = 39;
 
+    const titleProperty = new PatternStringProperty(
+      StringManager.getInstance().getMotionDiagramStrings().titlePatternStringProperty,
+      { period: DOT_PERIOD_S },
+    );
+    const title = new Text(titleProperty, {
+      font: new PhetFont(MOTION_DIAGRAM_NODE_SETTINGS.CHILDREN_FONT_SIZE),
+      fill: MotionMatchColors.textColorProperty,
+      left: MOTION_DIAGRAM_NODE_SETTINGS.CHILDREN_LEFT,
+      top: MOTION_DIAGRAM_NODE_SETTINGS.CHILDREN_TOP,
+    });
+
     this.children = [
       new Rectangle(
         0,
@@ -43,12 +55,7 @@ export class MotionDiagramNode extends Node {
         MOTION_DIAGRAM_NODE_SETTINGS.CHILDREN_CORNER_Y,
         { fill: MotionMatchColors.trackColorProperty },
       ),
-      new Text(StringManager.getInstance().getMotionDiagramStrings().titleStringProperty, {
-        font: new PhetFont(MOTION_DIAGRAM_NODE_SETTINGS.CHILDREN_FONT_SIZE),
-        fill: MotionMatchColors.textColorProperty,
-        left: MOTION_DIAGRAM_NODE_SETTINGS.CHILDREN_LEFT,
-        top: MOTION_DIAGRAM_NODE_SETTINGS.CHILDREN_TOP,
-      }),
+      title,
       new Line(EDGE_INSET, baselineY, width - EDGE_INSET, baselineY, {
         stroke: MotionMatchColors.trackMarkColorProperty,
         lineWidth: 1,
@@ -59,12 +66,10 @@ export class MotionDiagramNode extends Node {
 
     let updateFrame: number | null = null;
     const updateDots = () => {
-      const allSamples = [...model.getPositionTraceSamples()];
-      const lastSample = allSamples.at(-1);
-      if (lastSample !== undefined && lastSample.time < RUN_DURATION_S) {
-        allSamples.push({ time: RUN_DURATION_S, value: lastSample.value });
-      }
-      const samples = allSamples.filter((_sample, index) => index % SAMPLES_PER_DOT === 0);
+      const segments = splitAtGaps(
+        samplesAtInterval(model.getPositionTraceSamples(), DOT_PERIOD_S),
+        MAXIMUM_DOT_SPACING_S,
+      );
       const oldDots = [...dots.children];
       dots.removeAllChildren();
       for (const dot of oldDots) {
@@ -75,13 +80,14 @@ export class MotionDiagramNode extends Node {
       for (const vector of oldVectors) {
         vector.dispose();
       }
-      for (let i = 0; i < samples.length; i++) {
-        const sample = samples[i];
-        if (sample !== undefined) {
+      for (const samples of segments) {
+        for (const [i, sample] of samples.entries()) {
+          const dotIndex = roundSymmetric(sample.time / DOT_PERIOD_S);
           const dotX = transform.modelToViewX(sample.value);
           const color =
-            MotionMatchColors.graphPointColorProperties[i % MotionMatchColors.graphPointColorProperties.length] ??
-            MotionMatchColors.traceColorProperty;
+            MotionMatchColors.graphPointColorProperties[
+              dotIndex % MotionMatchColors.graphPointColorProperties.length
+            ] ?? MotionMatchColors.traceColorProperty;
           dots.addChild(
             new Circle(MOTION_DIAGRAM_NODE_SETTINGS.UPDATE_DOTS_RADIUS, {
               centerX: dotX,
@@ -135,6 +141,8 @@ export class MotionDiagramNode extends Node {
       if (updateFrame !== null) {
         cancelAnimationFrame(updateFrame);
       }
+      title.dispose();
+      titleProperty.dispose();
     };
   }
 

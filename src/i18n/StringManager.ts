@@ -164,6 +164,11 @@ export class StringManager {
     return stringProperties.sensor;
   }
 
+  /** Accessibility strings both screens use: announcements and keyboard help. */
+  public getCommonA11yStrings() {
+    return stringProperties.a11y.common;
+  }
+
   /** Accessibility strings for the Simulation screen. */
   public getSimulationA11yStrings(): ScreenA11yStrings {
     return stringProperties.a11y.simulation;
@@ -174,7 +179,7 @@ export class StringManager {
     return stringProperties.a11y.sensor;
   }
 
-  /** Accessibility strings for every screen, one group per screen key. */
+  /** Accessibility strings for every screen, one group per screen key plus `common`. */
   public getA11yStrings() {
     return stringProperties.a11y;
   }

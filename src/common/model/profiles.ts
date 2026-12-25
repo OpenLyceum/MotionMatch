@@ -45,13 +45,16 @@ const profileC = new MotionProfile(
   ),
 );
 
-/** D — a shallow ramp then a steep one: walk away slowly, then quickly. */
+/**
+ * D — a shallow ramp then a steep one: walk away slowly, then quickly. The slow
+ * part is still faster than the velocity tolerance, so standing still misses it.
+ */
 const profileD = new MotionProfile(
   "d",
   "D",
   piecewiseLinearShape([
     { time: 0, position: 0.25 },
-    { time: 6, position: 0.55 },
+    { time: 6, position: 0.85 },
     { time: RUN_DURATION_S, position: 1.75 },
   ]),
 );

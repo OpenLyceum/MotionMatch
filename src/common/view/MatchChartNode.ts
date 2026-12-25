@@ -27,7 +27,7 @@ import {
   TickLabelSet,
   TickMarkSet,
 } from "scenerystack/bamboo";
-import { Range, toFixed, Vector2 } from "scenerystack/dot";
+import { Range, roundSymmetric, toFixed, Vector2 } from "scenerystack/dot";
 import { Shape } from "scenerystack/kite";
 import { Orientation } from "scenerystack/phet-core";
 import { Circle, Node, Path, Text } from "scenerystack/scenery";
@@ -38,6 +38,7 @@ import {
   CHART_HEIGHT,
   CHART_WIDTH,
   COUNTDOWN_S,
+  DOT_PERIOD_S,
   POSITION_RANGE_M,
   POSITION_TICK_SPACING_M,
   RUN_DURATION_S,
@@ -47,6 +48,8 @@ import {
 } from "../../MotionMatchConstants.js";
 import { GraphMode } from "../model/GraphMode.js";
 import type { MotionMatchModel } from "../model/MotionMatchModel.js";
+import { samplesAtInterval, splitAtGaps } from "../model/motionMath.js";
+import { MAXIMUM_SAMPLE_SPACING_S } from "../model/Trace.js";
 
 /** Pixel insets reserved for the tick labels around the plot rectangle. */
 const LEFT_INSET: number = MATCH_CHART_NODE_SETTINGS.LEFT_INSET;
@@ -64,6 +67,14 @@ const AXIS_LABEL_FONT = new PhetFont(MATCH_CHART_NODE_SETTINGS.AXIS_LABEL_FONT_S
  */
 const CURVE_SAMPLE_COUNT: number = MATCH_CHART_NODE_SETTINGS.CURVE_SAMPLE_COUNT;
 
+/**
+ * Whole numbers without a decimal point, fractions with `decimalPlaces` of them.
+ * @internal Exported for unit tests; not part of the application API.
+ */
+export function formatTick(value: number, decimalPlaces: number): string {
+  return Number.isInteger(value) ? String(value) : toFixed(value, decimalPlaces);
+}
+
 export class MatchChartNode extends Node {
   private readonly model: MotionMatchModel;
   private readonly chartTransform: ChartTransform;
@@ -73,6 +84,8 @@ export class MatchChartNode extends Node {
   private readonly yTickMarks: TickMarkSet;
   private readonly yTickLabels: TickLabelSet;
   private readonly yGridLines: GridLineSet;
+  /** Decimal places on a fractional y tick label; the velocity ticks need more. */
+  private yTickDecimalPlaces: number = MATCH_CHART_NODE_SETTINGS.TICK_DECIMAL_PLACES;
   private readonly disposeMatchChartNode: () => void;
 
   public constructor(model: MotionMatchModel, showGraphPointsProperty: TReadOnlyProperty<boolean>) {
@@ -117,7 +130,7 @@ export class MatchChartNode extends Node {
     this.yTickLabels = new TickLabelSet(this.chartTransform, Orientation.VERTICAL, POSITION_TICK_SPACING_M, {
       edge: "min",
       createLabel: (value: number) =>
-        new Text(MatchChartNode.formatTick(value), {
+        new Text(formatTick(value, this.yTickDecimalPlaces), {
           font: TICK_LABEL_FONT,
           fill: MotionMatchColors.textColorProperty,
         }),
@@ -129,7 +142,7 @@ export class MatchChartNode extends Node {
     const xTickLabels = new TickLabelSet(this.chartTransform, Orientation.HORIZONTAL, TIME_TICK_SPACING_S, {
       edge: "min",
       createLabel: (value: number) =>
-        new Text(MatchChartNode.formatTick(value), {
+        new Text(formatTick(value, MATCH_CHART_NODE_SETTINGS.TICK_DECIMAL_PLACES), {
           font: TICK_LABEL_FONT,
           fill: MotionMatchColors.textColorProperty,
         }),
@@ -219,6 +232,11 @@ export class MatchChartNode extends Node {
       this.yGridLines.setSpacing(spacing);
       this.yTickMarks.setSpacing(spacing);
       this.yTickLabels.setSpacing(spacing);
+      // Labels are cached by value, so ones made for the other mode have to go.
+      this.yTickDecimalPlaces = isVelocity
+        ? MATCH_CHART_NODE_SETTINGS.VELOCITY_TICK_DECIMAL_PLACES
+        : MATCH_CHART_NODE_SETTINGS.TICK_DECIMAL_PLACES;
+      this.yTickLabels.invalidateTickLabelSet();
 
       zeroAxis.visible = isVelocity;
       yAxisLabel.stringProperty = isVelocity ? axes.velocityStringProperty : axes.positionStringProperty;
@@ -239,15 +257,9 @@ export class MatchChartNode extends Node {
         child.dispose();
       }
       graphPoints.removeAllChildren();
-      // Match the motion diagram: one point per second (the model samples
-      // every 0.05 s).
-      const allSamples = [...model.getTraceSamples()];
-      const lastSample = allSamples.at(-1);
-      if (lastSample !== undefined && lastSample.time < RUN_DURATION_S) {
-        allSamples.push({ time: RUN_DURATION_S, value: lastSample.value });
-      }
-      const samples = allSamples.filter((_sample, index) => index % 20 === 0);
-      for (const [index, sample] of samples.entries()) {
+      // The same instants, in the same colors, as the motion diagram's dots.
+      for (const sample of samplesAtInterval(model.getTraceSamples(), DOT_PERIOD_S)) {
+        const index = roundSymmetric(sample.time / DOT_PERIOD_S);
         const point = this.chartTransform.modelToViewPosition(new Vector2(sample.time, sample.value));
         const color =
           MotionMatchColors.graphPointColorProperties[index % MotionMatchColors.graphPointColorProperties.length] ??
@@ -339,16 +351,13 @@ export class MatchChartNode extends Node {
     this.bandPath.shape = shape;
   }
 
-  /** Redraws the student's trace from the model's current samples. */
+  /** Redraws the student's trace from the model's current samples, broken where samples are missing. */
   public updateTrace(): void {
+    const segments = splitAtGaps(this.model.getDisplayTraceSamples(), MAXIMUM_SAMPLE_SPACING_S);
     this.tracePlot.setDataSet(
-      this.model.getDisplayTraceSamples().map((sample) => new Vector2(sample.time, sample.value)),
+      // A null lifts the pen.
+      segments.flatMap((segment) => [...segment.map((sample) => new Vector2(sample.time, sample.value)), null]),
     );
-  }
-
-  /** Whole numbers without a decimal point, halves with one. */
-  private static formatTick(value: number): string {
-    return Number.isInteger(value) ? String(value) : toFixed(value, 1);
   }
 
   public override dispose(): void {

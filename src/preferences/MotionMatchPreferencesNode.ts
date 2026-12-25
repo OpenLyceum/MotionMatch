@@ -13,7 +13,7 @@ import { MOTION_MATCH_PREFERENCES_NODE_SETTINGS } from "../MotionMatchConstants.
  * and never `textColorProperty`.
  */
 
-import { Node, Text, VBox } from "scenerystack/scenery";
+import { Node, RichText, Text, VBox } from "scenerystack/scenery";
 import { NumberControl, PhetFont } from "scenerystack/scenery-phet";
 import { Checkbox } from "scenerystack/sun";
 import type { Tandem } from "scenerystack/tandem";
@@ -26,6 +26,9 @@ import type { MotionMatchPreferencesModel } from "./MotionMatchPreferencesModel.
 const LABEL_FONT = new PhetFont(MOTION_MATCH_PREFERENCES_NODE_SETTINGS.LABEL_FONT_SIZE);
 const DESCRIPTION_FONT = new PhetFont(MOTION_MATCH_PREFERENCES_NODE_SETTINGS.DESCRIPTION_FONT_SIZE);
 const CONTENT_WIDTH: number = MOTION_MATCH_PREFERENCES_NODE_SETTINGS.CONTENT_WIDTH;
+/** Step of the tolerance control, in metres. The default is a multiple of it, so the slider can return there. */
+const TOLERANCE_DELTA: number = MOTION_MATCH_PREFERENCES_NODE_SETTINGS.TOLERANCE_CONTROL_DELTA;
+const TOLERANCE_STEPS_PER_METRE = roundSymmetric(1 / TOLERANCE_DELTA);
 
 export class MotionMatchPreferencesNode extends Node {
   public constructor(preferences: MotionMatchPreferencesModel, tandem?: Tandem) {
@@ -36,21 +39,25 @@ export class MotionMatchPreferencesNode extends Node {
       preferences.positionToleranceProperty,
       POSITION_TOLERANCE_RANGE_M,
       {
-        delta: MOTION_MATCH_PREFERENCES_NODE_SETTINGS.TOLERANCE_CONTROL_DELTA,
+        delta: TOLERANCE_DELTA,
         titleNodeOptions: { font: LABEL_FONT, fill: MotionMatchColors.controlSurfaceTextColorProperty },
         numberDisplayOptions: {
           decimalPlaces: MOTION_MATCH_PREFERENCES_NODE_SETTINGS.TOLERANCE_CONTROL_DECIMAL_PLACES,
           textOptions: { font: LABEL_FONT },
         },
-        sliderOptions: { constrainValue: (value: number) => roundSymmetric(value * 20) / 20 },
+        sliderOptions: {
+          // Divided, not multiplied by the step: 12 × 0.025 lands just past the 0.3 limit.
+          constrainValue: (value: number) =>
+            roundSymmetric(value * TOLERANCE_STEPS_PER_METRE) / TOLERANCE_STEPS_PER_METRE,
+        },
         ...(tandem ? { tandem: tandem.createTandem("toleranceControl") } : {}),
       },
     );
 
-    const toleranceDescription = new Text(strings.matchToleranceDescriptionStringProperty, {
+    const toleranceDescription = new RichText(strings.matchToleranceDescriptionStringProperty, {
       font: DESCRIPTION_FONT,
       fill: MotionMatchColors.controlSurfaceTextColorProperty,
-      maxWidth: CONTENT_WIDTH,
+      lineWrap: CONTENT_WIDTH,
     });
 
     // Whole hertz only: the rate is a device setting, and a slider that lands on
@@ -68,10 +75,10 @@ export class MotionMatchPreferencesNode extends Node {
       },
     );
 
-    const sampleRateDescription = new Text(strings.sensorSampleRateDescriptionStringProperty, {
+    const sampleRateDescription = new RichText(strings.sensorSampleRateDescriptionStringProperty, {
       font: DESCRIPTION_FONT,
       fill: MotionMatchColors.controlSurfaceTextColorProperty,
-      maxWidth: CONTENT_WIDTH,
+      lineWrap: CONTENT_WIDTH,
     });
 
     const diagnosticsCheckbox = new Checkbox(

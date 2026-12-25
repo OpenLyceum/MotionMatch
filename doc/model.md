@@ -27,7 +27,7 @@ sensor at the origin.
 | A | `0.25 + 0.15 t` | constant speed away |
 | B | `1.75 − 0.15 t` | constant speed toward |
 | C | `1.0` | stand still |
-| D | `0.25 + 0.05 t` (t ≤ 6); `0.55 + 0.30 (t−6)` | slow away, then fast away |
+| D | `0.25 + 0.10 t` (t ≤ 6); `0.85 + 0.225 (t−6)` | slow away, then fast away |
 | E | `0.25 + 0.015 t²` | start at rest, speed up |
 | F | `0.35` (t ≤ 2); `0.35 + 0.225 (t−2)` (t ≤ 8); `1.7` | wait, walk away, stop |
 | G | `0.3` (t ≤ 1.5); ramp to `1.6` at t = 5; `1.6` (t ≤ 7); down to `1.0` at t = 10 | wait, hurry away, stop, drift back |
@@ -54,7 +54,7 @@ function — a vertical line on the chart, and a speed change no student can wal
 
 Each such corner is blended with a smoothstep `3u² − 2u³` over
 `CORNER_SMOOTHING_S = 0.4 s`, applied to **velocity only**. Position is left
-exactly as drawn: the blend would move it by under 1 cm on a 2 m axis, which is
+exactly as drawn: the blend would move it by under 2 cm on a 2 m axis (1.4 cm at worst, on G), which is
 invisible and far inside the match tolerance, and keeping position exact means
 the two modes read as the same curve. Corners in these profiles are at least
 1.5 s apart, so at most one blend is ever active.
@@ -82,16 +82,30 @@ and reading one measurement per BLE round trip instead of three keeps the poll
 rate up. Near the ends the window slides inward rather than shrinking, so every
 sample gets a slope from the same number of points — a shrinking window would
 make the first and last samples much noisier than the rest, which is exactly
-where a turnaround often is.
+where a turnaround often is. The slope of a window that has slid is corrected
+with the window's own curvature, so it belongs to its sample's time and not to
+the window's center.
+
+A complete run has 201 samples, from t = 0 to t = 10 s inclusive.
+
+### Missing readings
+
+The sensor does not always have an answer. The last reading stands in for up to
+0.3 s (or two sample periods, at slow rates); after that the trace has a gap.
+Nothing is drawn, differentiated or scored across a gap. If nothing arrives
+during the whole countdown, or a recording goes 2 s without a position, the run
+is given up with a message and no score. Leaving the screen or hiding the page
+also gives up a run in progress.
 
 ## Scoring
 
 **Score = the percentage of recorded samples lying within the tolerance band of
 the target**, rounded to a whole number.
 
-Default tolerances are **±0.125 m** for position and **±0.15 m/s** for velocity;
-velocity is wider in proportional terms because it is differentiated from the
-position trace and therefore noisier. The position tolerance is adjustable in
+Default tolerances are **±0.125 m** for position and **±0.08 m/s** for velocity.
+The velocity tolerance has to stay below the slowest moving target (0.1 m/s, the
+start of D): any wider and standing still would count as a match. Curves that
+include standing still (E, F, G) do give credit for those stretches. The position tolerance is adjustable in
 Preferences and via `?matchTolerance=`.
 
 ### Why fraction-in-band and not RMS error
@@ -104,7 +118,7 @@ was one stumble.
 The band is drawn on the chart. A student who scores 62 can point at the stretch
 of their trace that left the shaded region and say *that* is what cost them.
 Widening the tolerance in Preferences visibly widens the band rather than
-quietly inflating the number.
+quietly inflating the number, and a finished run is rescored against the new band.
 
 A run stopped early is scored on what was actually recorded, so stopping shows
 its cost rather than hiding it. An empty run scores 0 rather than throwing.
@@ -130,8 +144,9 @@ so the transducer is silent and the last position remains displayed. The
 connection stays open for another attempt.
 
 A reading of exactly 0 means no echo returned: there was nothing within
-0.15–4 m in front of the sensor to reflect off. This is a measurement result,
-not a fault, which is why the sim clamps rather than rejects it.
+0.15–4 m in front of the sensor to reflect off. It is not a fault, but it is not
+a position either, so it counts as a missing reading, as does anything nearer
+than 0.15 m.
 
 ## Simplifications and assumptions
 
@@ -140,8 +155,7 @@ not a fault, which is why the sim clamps rather than rejects it.
 - **Velocity-only corner smoothing.** Piecewise-linear targets D, F and G blend `dx/dt` across
   `0.4 s` with a cubic smoothstep while keeping `x(t)` unrounded so target position curves match
   the printed worksheet.
-- **Clamped `0–2 m` track and no-echo readings.** Zero echo times (no target within `0.15–4 m`) and
-  positions past `2 m` clamp to `[0, 2] m` rather than aborting the run.
+- **Clamped `0–2 m` track.** Positions past `2 m` clamp to `2 m` rather than aborting the run.
 - **Host-side 5-point differentiation.** Both screens differentiate recorded `20 Hz` positions with
   a 5-sample (`±0.1 s`) least-squares window rather than using the sensor's internal velocity
   estimate, introducing slight smoothing across sharp turnarounds.

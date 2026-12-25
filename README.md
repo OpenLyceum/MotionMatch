@@ -6,7 +6,7 @@
 
 Match a target position-vs-time or velocity-vs-time graph by moving — with the
 mouse, or by walking in front of a PASCO Wireless Motion Sensor over Web
-Bluetooth. A SceneryStack reimagining of the classic graph-matching activity:
+Bluetooth or USB. A SceneryStack reimagining of the classic graph-matching activity:
 slope, zero slope, speeding up and slowing down, learned by being the moving
 object.
 
@@ -23,9 +23,9 @@ object.
   which part of your motion cost you.
 - **Two screens, one activity.** Drag a figure with mouse, touch or keyboard;
   then do the same thing with a real **PASCO Wireless Motion Sensor (PS-3219)**
-  over Web Bluetooth — no driver, no app, no install.
+  over Web Bluetooth or WebUSB — no driver, no app, no install.
 - **Fully keyboard operable**, with a live screen-reader summary of the curve,
-  the graph type, and the state of the run.
+  the graph type, and the state of the run, and spoken countdown and results.
 - Installable and offline-capable (PWA), with a projector-friendly colour
   profile and English, French and Spanish.
 
@@ -43,8 +43,8 @@ npm start         # → http://localhost:5173
 
 To use a real sensor, open the **Motion Sensor** screen in **Chrome, Edge or
 Opera** over HTTPS (or `localhost`), switch the PS-3219 on, and press *Connect
-Sensor*. Stand the sensor at waist height with three or four metres of clear
-floor in front of it. Firefox and Safari have no Web Bluetooth; the screen says
+by Bluetooth*, or plug it in and press *Connect by USB*. Stand the sensor at waist height with three or four metres of clear
+floor in front of it. Firefox and Safari have neither Web Bluetooth nor WebUSB; the screen says
 so instead of offering a button that cannot work.
 
 Add `?showDiagnostics=true` to see the device's measurement list and its raw
@@ -64,6 +64,7 @@ readings — useful when bringing hardware up.
 | `npm run test:fuzz -- 90` | Same fuzz for 90 seconds (`--duration 90` or `FUZZ_DURATION=90` also work) |
 | `npm run test:fuzz:quick` | Shorter fuzz smoke (10s) |
 | `npm run test:fuzz:long` | Longer fuzz smoke (300s) |
+| `npm run test:browser` | Run the sim's Playwright specs in `tests/browser/` |
 | `npm run test:soak` | By-hand leak soaks: headless, then browser |
 | `npm run test:soak:headless` | Headless soak only (`tests/soak/headless.soak.ts`) |
 | `npm run test:soak:browser` | Browser soak only (`tests/soak/browser.spec.ts`) |
@@ -84,7 +85,7 @@ readings — useful when bringing hardware up.
 | Tool | Version | Notes |
 |---|---|---|
 | SceneryStack | ^3.0.0 | Simulation framework; `bamboo` for the chart |
-| Web Bluetooth | browser API | Direct, dependency-free PS-3219 communication |
+| Web Bluetooth, WebUSB | browser APIs | Direct, dependency-free PS-3219 communication |
 | Vite | ^8 | Build tool and dev server |
 | TypeScript | ^7 | `erasableSyntaxOnly` — no `enum`, no `namespace` |
 | Biome | ^2.5 | Lint + format |

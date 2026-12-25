@@ -20,7 +20,7 @@
     "labelPattern": "{{letter}} — {{description}}"
   },
   "motionDiagram": {
-    "title": "Diagramme de mouvement · points toutes les 0,5 s",
+    "titlePattern": "Diagramme de mouvement · un point toutes les {{period}} s",
     "showDiagram": "Afficher le diagramme de mouvement",
     "showGraphPoints": "Afficher les points sur le graphique",
     "showVelocityVectors": "Afficher les vecteurs de vitesse"
@@ -42,7 +42,8 @@
     "tryAgain": "Réessayer",
     "getReady": "Préparez-vous…",
     "scorePattern": "Correspondance : {{score}} %",
-    "connectFirst": "Connectez un capteur pour démarrer"
+    "connectFirst": "Connectez un capteur pour démarrer",
+    "readingsLost": "Aucune mesure du capteur. Placez-vous devant lui et réessayez."
   },
   "sensor": {
     "connectBluetooth": "Connecter en Bluetooth",
@@ -53,11 +54,24 @@
     "statusConnected": "Connecté",
     "statusError": "Problème de connexion",
     "lostConnection": "Le capteur s'est déconnecté.",
+    "connectFailed": "Connexion au capteur impossible. Vérifiez qu'il est allumé et qu'il n'est pas utilisé ailleurs, puis réessayez.",
+    "notResponding": "Le capteur ne répond plus. Reconnectez-le.",
     "unavailableInsecure": "La connexion au capteur exige une page sécurisée. Ouvrez cette simulation en HTTPS ou sur localhost.",
     "unavailableBrowser": "Ce navigateur ne peut pas se connecter au capteur. Utilisez Chrome, Edge ou Opera.",
     "rawPositionPattern": "Capteur : {{position}} m"
   },
   "a11y": {
+    "common": {
+      "recordingStarted": "Enregistrement.",
+      "walkerPosition": "{{position}} mètres du capteur.",
+      "walkingSpeed": "Vitesse de marche : {{speed}} mètres par seconde.",
+      "keyboardHelp": {
+        "walkerHeading": "Marcheur",
+        "moveWalker": "Déplacer le marcheur",
+        "moveWalkerSlower": "Se déplacer à mi-vitesse",
+        "walkingSpeed": "Choisir une vitesse de marche (1 : la plus lente)"
+      }
+    },
     "simulation": {
       "screenSummary": {
         "playArea": "La zone de jeu montre une piste avec un marcheur que vous pouvez déplacer, et un graphique avec la courbe cible à reproduire.",
@@ -73,7 +87,7 @@
       },
       "controls": {
         "walker": "Marcheur",
-        "walkerHelp": "Déplacez-vous à gauche et à droite pour changer votre distance au capteur.",
+        "walkerHelp": "Utilisez les flèches gauche et droite pour changer la distance au capteur. Appuyez sur 1 à 3 pour choisir une vitesse de marche, ou maintenez Maj pour marcher à mi-vitesse.",
         "profileComboBox": "Courbe cible",
         "profileComboBoxHelp": "Choisissez lequel des neuf graphiques de mouvement reproduire.",
         "graphModeRadio": "Type de graphique",

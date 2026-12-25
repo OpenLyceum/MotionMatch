@@ -10,6 +10,7 @@ import { type EmptySelfOptions, optionize } from "scenerystack/phet-core";
 import { Screen, type ScreenOptions } from "scenerystack/sim";
 import type { Tandem } from "scenerystack/tandem";
 import { createSimulationIcon } from "../common/MotionMatchScreenIcons.js";
+import { interruptRunWhenAway } from "../common/view/interruptRunWhenAway.js";
 import { MotionMatchKeyboardHelpContent } from "../common/view/MotionMatchKeyboardHelpContent.js";
 import { MotionMatchScreenView } from "../common/view/MotionMatchScreenView.js";
 import { StringManager } from "../i18n/StringManager.js";
@@ -36,12 +37,13 @@ export class SimulationScreen extends Screen<SimulationModel, MotionMatchScreenV
       optionize<SimulationScreenOptions, EmptySelfOptions, ScreenOptions>()(
         {
           backgroundColorProperty: MotionMatchColors.backgroundColorProperty,
-          createKeyboardHelpNode: () => new MotionMatchKeyboardHelpContent(),
+          createKeyboardHelpNode: () => new MotionMatchKeyboardHelpContent({ hasMovableWalker: true }),
           homeScreenIcon: createSimulationIcon(),
           navigationBarIcon: createSimulationIcon(),
         },
         options,
       ),
     );
+    interruptRunWhenAway(this);
   }
 }

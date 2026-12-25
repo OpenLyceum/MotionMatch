@@ -15,7 +15,7 @@
  * student can walk and which reads as a vertical line on the chart. Each such
  * corner is therefore blended with a smoothstep over CORNER_SMOOTHING_S, so the
  * velocity target is continuous. Position is left exactly as drawn — the blend
- * would shift it by under 2 cm on a 4 m axis, far inside the match tolerance,
+ * would shift it by under 2 cm on a 2 m axis, far inside the match tolerance,
  * and keeping position exact means the two modes stay legible as the same curve.
  *
  * See doc/model.md for the nine profiles and their equations.
